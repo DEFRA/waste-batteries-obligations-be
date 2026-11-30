@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using System.Net;
 using System.Text.Json;
@@ -78,28 +79,22 @@ public partial class ObligationCalculationEndpointsTests
     }
 
     [Fact]
-    public async Task SubmissionYear_WhenTheSchemeIsMissing_ReturnsBadRequest()
+    public async Task SubmissionYear_WhenTheSchemeOrYearIsMissing_ReturnsBadRequest()
     {
         // Arrange
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = fixture.CreateClient();
 
         // Act
-        var response = await client.PostAsync(
-            ObligationCalculationEndpoints.RoutePrefix,
+        var missingBoth = await client.PostAsync(ObligationCalculationEndpoints.RoutePrefix, null, cancellationToken);
+        var missingYear = await client.PostAsync(
+            $"{ObligationCalculationEndpoints.RoutePrefix}?schemeOrgId={AmendedCurrentSchemeOrgId}",
             null,
             cancellationToken);
-        var json = await response.Content.ReadAsStringAsync(cancellationToken);
 
         // Assert
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        using var problem = JsonDocument.Parse(json);
-        Assert.Contains(
-            CalculationMessage(problem, "schemeOrgId"),
-            message => message == "schemeOrgId is required.");
-        Assert.Contains(
-            CalculationMessage(problem, "compliancePeriodYear"),
-            message => message == "compliancePeriodYear is required.");
+        await AssertRequired(missingBoth, "schemeOrgId", cancellationToken);
+        await AssertRequired(missingYear, "compliancePeriodYear", cancellationToken);
     }
 
     [Fact]
@@ -159,13 +154,14 @@ public partial class ObligationCalculationEndpointsTests
     private static string AmendedPath(string schemeOrgId, int year) =>
         $"{ObligationCalculationEndpoints.RoutePrefix}?schemeOrgId={schemeOrgId}&compliancePeriodYear={year}";
 
-    private static IEnumerable<string> CalculationMessage(JsonDocument problem, string key)
+    private static async Task AssertRequired(HttpResponseMessage response, string parameter, CancellationToken cancellationToken)
     {
-        if (!problem.RootElement.GetProperty("errors").TryGetProperty(key, out var messages))
-        {
-            return [];
-        }
-
-        return messages.EnumerateArray().Select(message => message.GetString() ?? string.Empty);
+        var problem = JsonSerializer.Deserialize<ProblemDetails>(
+            await response.Content.ReadAsStringAsync(cancellationToken),
+            JsonSerializerOptions.Web);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.NotNull(problem);
+        Assert.Equal("Bad request", problem.Title);
+        Assert.Contains(parameter, problem.Detail, StringComparison.OrdinalIgnoreCase);
     }
 }

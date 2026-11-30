@@ -290,7 +290,7 @@ public partial class ObligationCalculationServiceTests
                 $"No current submissions in the window for scheme {schemeOrgId} compliance year 2024, so no calculation was stored",
                 $"No current submissions in the window for scheme {schemeOrgId} compliance year 2025, so no calculation was stored"
             ],
-            logger.Entries.Where(entry => entry.EventId.Id == 10).Select(entry => entry.Message).ToArray());
+            [.. logger.Entries.Where(entry => entry.EventId.Id == 10).Select(entry => entry.Message)]);
     }
 
     [Fact]

@@ -31,13 +31,19 @@ public partial class ObligationCalculationService
         var submissionYear = request.CompliancePeriodYear!.Value;
         var windowYears = dependencies.Config.Value.WindowYears;
         var currentYear = timeProvider.UtcNow.Year;
-        //Examples: submissionYear = 2023, currentYear = 2027 and windowYears = 3 then -> 2025
-        //Examples: submissionYear = 2026, currentYear = 2027 and windowYears = 3 then -> 2027
-        //Examples: submissionYear = 2027, currentYear = 2027 and windowYears = 3 then -> 2027
+        //Examples:
+        //submissionYear = 2023, currentYear = 2027 and windowYears = 3 then -> 2025
+        //submissionYear = 2024, currentYear = 2027 and windowYears = 3 then -> 2026
+        //submissionYear = 2025, currentYear = 2027 and windowYears = 3 then -> 2027
+        //submissionYear = 2026, currentYear = 2027 and windowYears = 3 then -> 2027
+        //submissionYear = 2027, currentYear = 2027 and windowYears = 3 then -> 2027
         var latestCalculationYear = (int)Math.Min(currentYear, (long)submissionYear + windowYears - 1);
-        //Examples: submissionYear = 2023 and windowYears = 3 then -> 2021
-        //Examples: submissionYear = 2026 and windowYears = 3 then -> 2024
-        //Examples: submissionYear = 2027 and windowYears = 3 then -> 2025
+        //Examples:
+        //submissionYear = 2023 and windowYears = 3 then -> 2021
+        //submissionYear = 2024 and windowYears = 3 then -> 2022
+        //submissionYear = 2025 and windowYears = 3 then -> 2023
+        //submissionYear = 2026 and windowYears = 3 then -> 2024
+        //submissionYear = 2027 and windowYears = 3 then -> 2025
         var earliestSubmissionYear = (int)((long)submissionYear - windowYears + 1);
 
 
@@ -45,7 +51,11 @@ public partial class ObligationCalculationService
             scheme,
             InclusiveYears(earliestSubmissionYear, latestCalculationYear),
             cancellationToken);
+
+        //Saftey check, submissions service should only return submissions for requested years
         RejectFutureSubmissions(submissions, currentYear);
+
+        //Saftey check, submissions service should only return scheme submissions
         var submissionsForCalcs = submissions
             .Where(document => document is not null)
             .Select(document => document.Trimmed())
@@ -71,6 +81,7 @@ public partial class ObligationCalculationService
             });
         }
 
+        //Saftey check, should always have submissions coming back
         if (pending.Count == 0)
         {
             throw new ValidationException(
@@ -79,6 +90,7 @@ public partial class ObligationCalculationService
             ]);
         }
 
+        //Safety check - would not expect any of the data to be invalid since coming from submissions API
         foreach (var data in pending)
         {
             var result = await dependencies.Validators.CalculationData.ValidateAsync(data, cancellationToken);
@@ -90,6 +102,7 @@ public partial class ObligationCalculationService
             }
         }
 
+        //Safety check, thre should always be at least some submissions for the request.CompliancePeriodYear
         foreach (var year in skipped)
         {
             logger.ObligationCalculationSkipped(scheme, year);

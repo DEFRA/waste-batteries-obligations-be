@@ -14,7 +14,7 @@ public static class ObligationCalculationEndpoints
     public static RouteGroupBuilder MapObligationCalculationEndpoints(this IEndpointRouteBuilder app) =>
         app.MapObligationCalculationEndpoints(CdpEnvironment.IsProduction(CdpEnvironment.Read()));
 
-    // Not registered in production. CDP sets ASPNETCORE_ENVIRONMENT to Production in every
+    // TEST ONLY - Not registered in production. CDP sets ASPNETCORE_ENVIRONMENT to Production in every
     // environment, so that name cannot tell production from dev. The platform name is the
     // ENVIRONMENT variable, and production is "prod".
     internal static RouteGroupBuilder MapObligationCalculationEndpoints(this IEndpointRouteBuilder app, bool isCdpProduction)
@@ -56,22 +56,20 @@ public static class ObligationCalculationEndpoints
 
     // The actor marks a calculation started from this route. The reason names the submission year
     // and covers a first calculation and a later one.
-    private static ObligationTrigger SubmissionTrigger(int? year) => new()
+    private static ObligationTrigger SubmissionTrigger(int year) => new()
     {
         Type = ObligationTrigger.Manual,
         Actor = "obligations-service",
-        Reason = year is int submissionYear
-            ? $"POM submission for {submissionYear.ToString(CultureInfo.InvariantCulture)}"
-            : "POM submission"
+        Reason = $"POM submission for {year.ToString(CultureInfo.InvariantCulture)}"
     };
 }
 
-// Scheme and submission year for a calculation. The year is the submission's compliance year.
+// Scheme and submission year for a calculation. Both are required. The year is the submission's compliance year.
 public sealed record ObligationCalculationKey
 {
     [FromQuery(Name = "schemeOrgId")]
-    public string? SchemeOrgId { get; init; }
+    public required string SchemeOrgId { get; init; }
 
     [FromQuery(Name = "compliancePeriodYear")]
-    public int? CompliancePeriodYear { get; init; }
+    public required int CompliancePeriodYear { get; init; }
 }
