@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using WasteBatteriesObligationsBe.SubmitApi;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Models;
 
@@ -10,7 +11,7 @@ public sealed record CalculationData
 {
     public int CompliancePeriodYear { get; init; }
 
-    public List<PomSubmissionForCalculation> Submissions { get; init; } = [];
+    public List<PomSubmissionDocument> Submissions { get; init; } = [];
 
     public ObligationTrigger Trigger { get; init; } = new();
 

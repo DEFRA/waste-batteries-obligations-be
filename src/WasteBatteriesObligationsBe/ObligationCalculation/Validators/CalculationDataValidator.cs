@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 
@@ -100,7 +101,7 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
             });
     }
 
-    private static void ValidateSubmission(InlineValidator<PomSubmissionForCalculation> submission)
+    private static void ValidateSubmission(InlineValidator<PomSubmissionDocument> submission)
     {
         submission.ClassLevelCascadeMode = CascadeMode.Continue;
         submission.RuleLevelCascadeMode = CascadeMode.Stop;
@@ -116,19 +117,20 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
             .ForSubmission();
 
         Required(submission.RuleFor(item => item.CompliancePeriodQuarter), CalculationDataValidationMessages.QuarterRequired)
-            .Must(quarter => PomSubmissionForCalculation.Quarters.Contains(quarter, StringComparer.Ordinal))
+            .Must(quarter => PomSubmissionDocument.Quarters.Contains(quarter, StringComparer.Ordinal))
             .WithMessage(CalculationDataValidationMessages.QuarterUnknown)
             .ForSubmission();
 
-        submission.RuleFor(item => item.Tonnes)
+        submission.RuleFor(item => item.TonnageEntries)
             .NotEmpty()
             .WithMessage(CalculationDataValidationMessages.TonnesRequired)
             .ForSubmission();
 
-        submission.When(item => item.Tonnes is not null, () =>
+        submission.When(item => item.TonnageEntries is not null, () =>
         {
-            submission.RuleForEach(item => item.Tonnes)
-                .Must(tonnes => ObligationCalculationPatterns.TonnesPattern().IsMatch(tonnes ?? string.Empty))
+            submission.RuleForEach(item => item.TonnageEntries)
+                .Must(entry => entry is not null
+                    && ObligationCalculationPatterns.TonnesPattern().IsMatch(entry.Tonnes ?? string.Empty))
                 .WithMessage(CalculationDataValidationMessages.TonnesFormat)
                 .ForSubmission();
         });
@@ -158,7 +160,7 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
         return submissionYear <= complianceYear && submissionYear >= oldest;
     }
 
-    private static bool AllSameScheme(IReadOnlyList<PomSubmissionForCalculation> submissions)
+    private static bool AllSameScheme(IReadOnlyList<PomSubmissionDocument> submissions)
     {
         string? schemeOrgId = null;
         foreach (var submission in submissions)
@@ -183,7 +185,7 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
         return schemeOrgId is not null;
     }
 
-    private static bool IdsAreUnique(IReadOnlyList<PomSubmissionForCalculation> submissions)
+    private static bool IdsAreUnique(IReadOnlyList<PomSubmissionDocument> submissions)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var submission in submissions)

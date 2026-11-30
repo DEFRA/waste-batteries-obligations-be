@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 
 namespace WasteBatteriesObligationsBe.Tests.Unit.ObligationCalculation.Validators;
@@ -193,7 +194,14 @@ public class CalculationDataValidatorTests
     public async Task ValidateAsync_WhenTonnesHaveTheWrongScale_RejectsTheSubmission()
     {
         // Arrange
-        var submission = Submission(2026) with { Tonnes = ["1.000", "1.5"] };
+        var submission = Submission(2026) with
+        {
+            TonnageEntries =
+            [
+                new PomSubmissionTonnage { Tonnes = "1.000" },
+                new PomSubmissionTonnage { Tonnes = "1.5" }
+            ]
+        };
         var request = Data(submission);
 
         // Act
@@ -224,7 +232,7 @@ public class CalculationDataValidatorTests
         Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.EventIdRequired);
     }
 
-    private static CalculationData Data(params PomSubmissionForCalculation[] submissions) => new()
+    private static CalculationData Data(params PomSubmissionDocument[] submissions) => new()
     {
         CompliancePeriodYear = 2026,
         Submissions = [.. submissions],
@@ -236,13 +244,13 @@ public class CalculationDataValidatorTests
         }
     };
 
-    private static PomSubmissionForCalculation Submission(int year, string? schemeOrgId = null) => new()
+    private static PomSubmissionDocument Submission(int year, string? schemeOrgId = null) => new()
     {
         Id = ObjectId.GenerateNewId().ToString(),
         SchemeOrgId = schemeOrgId ?? s_schemeOrgId,
         CompliancePeriodYear = year,
-        CompliancePeriodQuarter = PomSubmissionForCalculation.Quarter1,
-        Tonnes = ["1.000"]
+        CompliancePeriodQuarter = PomSubmissionDocument.Quarter1,
+        TonnageEntries = [new PomSubmissionTonnage { Tonnes = "1.000" }]
     };
 
     private static ObligationCalculationConfig Config(int windowYears = 3) => new()

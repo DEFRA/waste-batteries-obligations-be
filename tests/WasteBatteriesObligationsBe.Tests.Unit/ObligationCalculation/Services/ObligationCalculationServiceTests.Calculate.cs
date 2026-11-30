@@ -4,6 +4,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using NSubstitute;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
@@ -217,8 +218,8 @@ public partial class ObligationCalculationServiceTests
         var service = ReadyService();
         var request = Data(2026,
         [
-            Submission(schemeOrgId, 2026, PomSubmissionForCalculation.Quarter1, "600.000", "400.000") with { Id = firstId },
-            Submission(schemeOrgId, 2026, PomSubmissionForCalculation.Quarter1, "0.000") with { Id = secondId }
+            Submission(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "600.000", "400.000") with { Id = firstId },
+            Submission(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "0.000") with { Id = secondId }
         ]);
 
         // Act
@@ -293,13 +294,13 @@ public partial class ObligationCalculationServiceTests
         var service = ReadyService();
         var request = Data(2026,
         [
-            new PomSubmissionForCalculation
+            new PomSubmissionDocument
             {
                 Id = $"  {submissionId.ToUpperInvariant()}  ",
                 SchemeOrgId = $"  {schemeOrgId.ToUpperInvariant()}  ",
                 CompliancePeriodYear = 2026,
                 CompliancePeriodQuarter = "  Quarter 1  ",
-                Tonnes = ["  01000.000  "]
+                TonnageEntries = [new PomSubmissionTonnage { Tonnes = "  01000.000  " }]
             }
         ]);
 
@@ -342,7 +343,7 @@ public partial class ObligationCalculationServiceTests
             TransactionFor<ObligationCalculationModel>(Substitute.For<IClientSessionHandle>()));
     }
 
-    private static CalculationData Data(int year, IEnumerable<PomSubmissionForCalculation> submissions) => new()
+    private static CalculationData Data(int year, IEnumerable<PomSubmissionDocument> submissions) => new()
     {
         CompliancePeriodYear = year,
         Submissions = submissions.ToList(),
@@ -355,28 +356,28 @@ public partial class ObligationCalculationServiceTests
     };
 
     // The year's tonnes sit on the first quarter. Later quarters are zero returns, so the quarter still counts.
-    private static List<PomSubmissionForCalculation> Year(string schemeOrgId, int year, int quarters, string tonnes)
+    private static List<PomSubmissionDocument> Year(string schemeOrgId, int year, int quarters, string tonnes)
     {
-        var submissions = new List<PomSubmissionForCalculation>(quarters);
+        var submissions = new List<PomSubmissionDocument>(quarters);
         for (var quarter = 1; quarter <= quarters; quarter++)
         {
             submissions.Add(Submission(
                 schemeOrgId,
                 year,
-                PomSubmissionForCalculation.Quarters[quarter - 1],
+                PomSubmissionDocument.Quarters[quarter - 1],
                 quarter == 1 ? tonnes : "0.000"));
         }
 
         return submissions;
     }
 
-    private static PomSubmissionForCalculation Submission(string schemeOrgId, int year, string quarter, params string[] tonnes) => new()
+    private static PomSubmissionDocument Submission(string schemeOrgId, int year, string quarter, params string[] tonnes) => new()
     {
         Id = ObjectId.GenerateNewId().ToString(),
         SchemeOrgId = schemeOrgId,
         CompliancePeriodYear = year,
         CompliancePeriodQuarter = quarter,
-        Tonnes = [.. tonnes]
+        TonnageEntries = tonnes.Select(value => new PomSubmissionTonnage { Tonnes = value }).ToList()
     };
 
     private static void AssertYear(

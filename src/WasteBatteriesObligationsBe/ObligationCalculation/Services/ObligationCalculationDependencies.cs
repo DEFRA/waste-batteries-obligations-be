@@ -4,6 +4,7 @@ using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Mapping;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils.Mongo;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
@@ -15,7 +16,9 @@ public sealed class ObligationCalculationDependencies(
     IObligationCalculationMapper mapper,
     IValidator<ObligationCalculationBase> validator,
     IValidator<CalculationData> calculationDataValidator,
-    IOptions<ObligationCalculationConfig> config)
+    IValidator<SchemeSubmissionYear> schemeSubmissionYearValidator,
+    IOptions<ObligationCalculationConfig> config,
+    IPomSubmissionClient submissions)
 {
     public IObligationCalculationRepository Repository { get; } = repository;
 
@@ -27,5 +30,9 @@ public sealed class ObligationCalculationDependencies(
 
     public IValidator<CalculationData> CalculationDataValidator { get; } = calculationDataValidator;
 
+    public IValidator<SchemeSubmissionYear> SchemeSubmissionYearValidator { get; } = schemeSubmissionYearValidator;
+
     public IOptions<ObligationCalculationConfig> Config { get; } = config;
+
+    public IPomSubmissionClient Submissions { get; } = submissions;
 }

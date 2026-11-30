@@ -1,6 +1,7 @@
 using FluentValidation;
 using System.Globalization;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils.Logging;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
@@ -99,7 +100,7 @@ public partial class ObligationCalculationService
     private static (PlacedOnMarketYear Entry, decimal UnroundedAnnualised, bool HasData) PlaceYear(
         int year,
         int complianceYear,
-        List<PomSubmissionForCalculation> submissions)
+        List<PomSubmissionDocument> submissions)
     {
         if (submissions.Count == 0)
         {
@@ -115,9 +116,9 @@ public partial class ObligationCalculationService
         decimal tonnes = 0;
         foreach (var submission in submissions)
         {
-            foreach (var value in submission.Tonnes)
+            foreach (var entry in submission.TonnageEntries)
             {
-                tonnes += decimal.Parse(value, NumberStyles.Number, CultureInfo.InvariantCulture);
+                tonnes += decimal.Parse(entry.Tonnes, NumberStyles.Number, CultureInfo.InvariantCulture);
             }
         }
 

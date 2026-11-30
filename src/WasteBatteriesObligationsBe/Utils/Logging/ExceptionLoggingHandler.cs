@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using WasteBatteriesObligationsBe.Endpoints;
+using WasteBatteriesObligationsBe.SubmitApi;
 
 namespace WasteBatteriesObligationsBe.Utils.Logging;
 
@@ -24,6 +25,17 @@ public sealed class ExceptionLoggingHandler(
             return true;
         }
 
+        if (exception is SubmitApiException submitApi)
+        {
+            // The client already logged the status. A submissions 404 stays a 404.
+            // A refused connection is 502, because no server answered.
+            return await WriteProblemAsync(
+                httpContext,
+                submitApi.StatusCode,
+                "Submissions API call failed",
+                submitApi.Message);
+        }
+
         logger.UnhandledException(exception);
 
         var (statusCode, title, detail) = exception switch
@@ -36,9 +48,14 @@ public sealed class ExceptionLoggingHandler(
             ),
         };
 
+        return await WriteProblemAsync(httpContext, statusCode, title, detail);
+    }
+
+    private ValueTask<bool> WriteProblemAsync(HttpContext httpContext, int statusCode, string title, string? detail)
+    {
         httpContext.Response.StatusCode = statusCode;
 
-        return await problemDetailsService.TryWriteAsync(
+        return problemDetailsService.TryWriteAsync(
             new ProblemDetailsContext
             {
                 HttpContext = httpContext,

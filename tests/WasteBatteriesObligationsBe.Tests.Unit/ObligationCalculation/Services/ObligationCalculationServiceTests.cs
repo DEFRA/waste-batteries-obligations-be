@@ -9,6 +9,7 @@ using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Tests.Common;
 using WasteBatteriesObligationsBe.Utils.Mongo;
 using WasteBatteriesObligationsBe.Utils.Time;
@@ -39,9 +40,11 @@ public partial class ObligationCalculationServiceTests
         IUnitOfWork? unitOfWork = null,
         ITimeProvider? time = null,
         ObligationCalculationConfig? config = null,
-        IValidator<CalculationData>? calculationDataValidator = null)
+        IValidator<CalculationData>? calculationDataValidator = null,
+        IPomSubmissionClient? submissions = null)
     {
         var options = Options.Create(config ?? CalculationConfig());
+        var clock = time ?? new FixedTime(s_utc);
         return new(
             new ObligationCalculationDependencies(
                 repository,
@@ -49,8 +52,10 @@ public partial class ObligationCalculationServiceTests
                 new ObligationCalculationMapper(),
                 new ObligationCalculationBaseValidator(),
                 calculationDataValidator ?? new CalculationDataValidator(options),
-                options),
-            time ?? new FixedTime(s_utc),
+                new SchemeSubmissionYearValidator(options, clock),
+                options,
+                submissions ?? Substitute.For<IPomSubmissionClient>()),
+            clock,
             logger);
     }
 

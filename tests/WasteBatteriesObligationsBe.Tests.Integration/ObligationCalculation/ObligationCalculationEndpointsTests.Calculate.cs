@@ -1,0 +1,167 @@
+using NSubstitute;
+using System.Net;
+using System.Text.Json;
+using WasteBatteriesObligationsBe.ObligationCalculation.Endpoints;
+using WasteBatteriesObligationsBe.SubmitApi;
+using WasteBatteriesObligationsBe.Tests.Integration.Utils;
+
+namespace WasteBatteriesObligationsBe.Tests.Integration.ObligationCalculation;
+
+public partial class ObligationCalculationEndpointsTests
+{
+    private const string AmendedCurrentSchemeOrgId = "674a1b2c3d4e5f6789012471";
+
+    private const string AmendedEarlierSchemeOrgId = "674a1b2c3d4e5f6789012472";
+
+    private const string PinnedFirstCalculationId = "000000000000000000000001";
+
+    private const string PinnedSecondCalculationId = "000000000000000000000002";
+
+    private const string PinnedThirdCalculationId = "000000000000000000000003";
+
+    [Fact]
+    public async Task SubmissionYear_WhenTheYearIsCurrent_StoresOneManualCalculation()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        ReturnSubmissions(AmendedCurrentSchemeOrgId);
+        using var client = fixture.CreateClient();
+
+        // Act
+        var response = await client.PostAsync(AmendedPath(AmendedCurrentSchemeOrgId, 2026), null, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        var stored = await Stored(AmendedCurrentSchemeOrgId, cancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Snapshot.Match(ResponseJson(json, PinnedFirstCalculationId), "response");
+        Snapshot.Match(StoredJson(Assert.Single(stored), PinnedFirstCalculationId), "stored");
+        await fixture.Submissions.Received(1).ListAsync(
+            Arg.Is<PomSubmissionQuery>(query =>
+                query.SchemeOrgId == AmendedCurrentSchemeOrgId
+                && query.ReturnCurrentOnly == true
+                && query.CompliancePeriodYears != null
+                && query.CompliancePeriodYears.SequenceEqual(new[] { 2024, 2025, 2026 })),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SubmissionYear_WhenAnEarlierYearIsSubmitted_StoresEachAffectedYear()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        ReturnSubmissions(AmendedEarlierSchemeOrgId);
+        using var client = fixture.CreateClient();
+
+        // Act
+        var response = await client.PostAsync(AmendedPath(AmendedEarlierSchemeOrgId, 2024), null, cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+        var stored = await Stored(AmendedEarlierSchemeOrgId, cancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Snapshot.Match(
+            ResponseJson(json, PinnedFirstCalculationId, PinnedSecondCalculationId, PinnedThirdCalculationId),
+            "response");
+        Snapshot.Match(
+            StoredJson(stored, PinnedFirstCalculationId, PinnedSecondCalculationId, PinnedThirdCalculationId),
+            "stored");
+        await fixture.Submissions.Received(1).ListAsync(
+            Arg.Is<PomSubmissionQuery>(query =>
+                query.CompliancePeriodYears != null
+                && query.CompliancePeriodYears.SequenceEqual(new[] { 2022, 2023, 2024, 2025, 2026 })),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SubmissionYear_WhenTheSchemeIsMissing_ReturnsBadRequest()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = fixture.CreateClient();
+
+        // Act
+        var response = await client.PostAsync(
+            ObligationCalculationEndpoints.RoutePrefix,
+            null,
+            cancellationToken);
+        var json = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var problem = JsonDocument.Parse(json);
+        Assert.Contains(
+            CalculationMessage(problem, "schemeOrgId"),
+            message => message == "schemeOrgId is required.");
+        Assert.Contains(
+            CalculationMessage(problem, "compliancePeriodYear"),
+            message => message == "compliancePeriodYear is required.");
+    }
+
+    [Fact]
+    public async Task SubmissionYear_WhenCredentialsAreMissing_ReturnsUnauthorized()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = fixture.CreateAnonymousClient();
+
+        // Act
+        var response = await client.PostAsync(AmendedPath(AmendedCurrentSchemeOrgId, 2026), null, cancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private void ReturnSubmissions(string schemeOrgId)
+    {
+        var documents = AmendedDocuments(schemeOrgId);
+        fixture.Submissions.ListAsync(Arg.Any<PomSubmissionQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var query = call.Arg<PomSubmissionQuery>();
+                var years = query.CompliancePeriodYears ?? [];
+                var items = documents.Where(document => years.Contains(document.CompliancePeriodYear)).ToList();
+                return new PomSubmissionPage
+                {
+                    Items = items,
+                    PageNumber = query.PageNumber ?? 1,
+                    PageSize = Math.Max(items.Count, 1),
+                    TotalCount = items.Count,
+                    HasNextPage = false
+                };
+            });
+    }
+
+    private static List<PomSubmissionDocument> AmendedDocuments(string schemeOrgId) =>
+    [
+        ..AmendedYear(schemeOrgId, 2022, "250.000"),
+        ..AmendedYear(schemeOrgId, 2023, "500.000"),
+        ..AmendedYear(schemeOrgId, 2024, "1000.000"),
+        ..AmendedYear(schemeOrgId, 2025, "1250.000"),
+        ..AmendedYear(schemeOrgId, 2026, "1500.000")
+    ];
+
+    // Fixed submission ids, so sourceSubmissionIds in the stored snapshot do not change between runs.
+    private static IEnumerable<PomSubmissionDocument> AmendedYear(string schemeOrgId, int year, string tonnesEach) =>
+        PomSubmissionDocument.Quarters.Select((quarter, index) => new PomSubmissionDocument
+        {
+            Id = $"674a1b2c3d4e5f6789{year:D4}{index + 1:D2}",
+            SchemeOrgId = schemeOrgId,
+            CompliancePeriodYear = year,
+            CompliancePeriodQuarter = quarter,
+            TonnageEntries = [new PomSubmissionTonnage { Tonnes = tonnesEach }]
+        });
+
+    private static string AmendedPath(string schemeOrgId, int year) =>
+        $"{ObligationCalculationEndpoints.RoutePrefix}?schemeOrgId={schemeOrgId}&compliancePeriodYear={year}";
+
+    private static IEnumerable<string> CalculationMessage(JsonDocument problem, string key)
+    {
+        if (!problem.RootElement.GetProperty("errors").TryGetProperty(key, out var messages))
+        {
+            return [];
+        }
+
+        return messages.EnumerateArray().Select(message => message.GetString() ?? string.Empty);
+    }
+}

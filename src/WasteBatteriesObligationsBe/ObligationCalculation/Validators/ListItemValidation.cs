@@ -1,6 +1,7 @@
 using System.Globalization;
 using FluentValidation;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 
@@ -8,21 +9,21 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 // submission or year was rejected.
 internal static class ListItemValidation
 {
-    public static IRuleBuilderOptions<CalculationData, PomSubmissionForCalculation> ForSubmission(
-        this IRuleBuilderOptions<CalculationData, PomSubmissionForCalculation> rule) =>
+    public static IRuleBuilderOptions<CalculationData, PomSubmissionDocument> ForSubmission(
+        this IRuleBuilderOptions<CalculationData, PomSubmissionDocument> rule) =>
         rule.IdentifiedBy(context =>
         {
             var index = IndexOf(context.PropertyName, "Submissions");
             return $"{Submission(index, context.PropertyValue)}: {context.GetDefaultMessage()}";
         });
 
-    public static IRuleBuilderOptions<PomSubmissionForCalculation, TProperty> ForSubmission<TProperty>(
-        this IRuleBuilderOptions<PomSubmissionForCalculation, TProperty> rule) =>
+    public static IRuleBuilderOptions<PomSubmissionDocument, TProperty> ForSubmission<TProperty>(
+        this IRuleBuilderOptions<PomSubmissionDocument, TProperty> rule) =>
         rule.IdentifiedBy(context =>
         {
             var index = IndexOf(context.PropertyName, "Submissions");
             var where = Submission(index, context.InstanceToValidate);
-            var tonnes = NestedIndex(context.PropertyName, "Tonnes");
+            var tonnes = NestedIndex(context.PropertyName, "TonnageEntries");
             if (tonnes is not null)
             {
                 where = $"{where}, tonnes[{tonnes}]";
@@ -55,7 +56,7 @@ internal static class ListItemValidation
             return $"{where}: {context.GetDefaultMessage()}";
         });
 
-    public static string SchemeMismatch(IReadOnlyList<PomSubmissionForCalculation> submissions)
+    public static string SchemeMismatch(IReadOnlyList<PomSubmissionDocument> submissions)
     {
         var described = new List<string>();
         for (var index = 0; index < submissions.Count; index++)
@@ -72,7 +73,7 @@ internal static class ListItemValidation
         return $"{CalculationDataValidationMessages.SchemeMismatch} {string.Join("; ", described)}.";
     }
 
-    public static string SubmissionRepeated(IReadOnlyList<PomSubmissionForCalculation> submissions)
+    public static string SubmissionRepeated(IReadOnlyList<PomSubmissionDocument> submissions)
     {
         var indexesById = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         for (var index = 0; index < submissions.Count; index++)
@@ -128,7 +129,7 @@ internal static class ListItemValidation
 
     private static string Submission(int index, string? id) => $"submissions[{index}] (id {Shown(id)})";
 
-    private static string Submission(int index, PomSubmissionForCalculation? submission) =>
+    private static string Submission(int index, PomSubmissionDocument? submission) =>
         submission is null ? $"submissions[{index}]" : Submission(index, submission.Id);
 
     private static string PlacedYear(int index, ObligationCalculationBase calculation, PlacedOnMarketYear? year)

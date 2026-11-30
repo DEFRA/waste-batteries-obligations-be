@@ -31,12 +31,7 @@ public class ObligationCalculationEndpointsTests
         var routes = Routes(app);
 
         // Assert
-        Assert.Equal(
-            [
-                "PATCH /obligation-calculations/",
-                "POST /obligation-calculations/"
-            ],
-            routes);
+        Assert.Equal(["POST /obligation-calculations/"], routes);
     }
 
     private static List<string> Routes(WebApplication app) =>
