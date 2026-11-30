@@ -121,7 +121,7 @@ public partial class ObligationCalculationService
     {
         ArgumentNullException.ThrowIfNull(calculation);
         calculation = calculation.Trimmed();
-        var result = await dependencies.Validator.ValidateAsync(calculation, cancellationToken);
+        var result = await dependencies.Validators.Calculation.ValidateAsync(calculation, cancellationToken);
         var failures = new List<ValidationFailure>(result.Errors);
         if (failures.Count > 0)
         {

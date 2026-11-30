@@ -19,7 +19,7 @@ public partial class ObligationCalculationService
     {
         ArgumentNullException.ThrowIfNull(request);
         request = request.Trimmed();
-        var requestResult = await dependencies.SchemeSubmissionYearValidator.ValidateAsync(request, cancellationToken);
+        var requestResult = await dependencies.Validators.SchemeSubmissionYear.ValidateAsync(request, cancellationToken);
         if (!requestResult.IsValid)
         {
             // Event processing calls this with the event payload and cannot correct it.
@@ -81,7 +81,7 @@ public partial class ObligationCalculationService
 
         foreach (var data in pending)
         {
-            var result = await dependencies.CalculationDataValidator.ValidateAsync(data, cancellationToken);
+            var result = await dependencies.Validators.CalculationData.ValidateAsync(data, cancellationToken);
             if (!result.IsValid)
             {
                 // A later year is not stored, and neither is an earlier year from this run.

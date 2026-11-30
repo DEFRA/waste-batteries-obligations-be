@@ -33,6 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IValidator<ObligationCalculationBase>, ObligationCalculationBaseValidator>();
         services.AddScoped<IValidator<CalculationData>, CalculationDataValidator>();
         services.AddScoped<IValidator<SchemeSubmissionYear>, SchemeSubmissionYearValidator>();
+        services.AddScoped<ObligationCalculationValidators>();
         services.AddScoped<ObligationCalculationDependencies>();
         services.AddScoped<IObligationCalculationService, ObligationCalculationService>();
         return services;

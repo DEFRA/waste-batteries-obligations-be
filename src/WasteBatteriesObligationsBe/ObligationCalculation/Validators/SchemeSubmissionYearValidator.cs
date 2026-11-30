@@ -12,6 +12,8 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 // The service trims the request before this runs.
 public sealed class SchemeSubmissionYearValidator : AbstractValidator<SchemeSubmissionYear>
 {
+    private const string CompliancePeriodYear = "compliancePeriodYear";
+
     private readonly int _windowYears;
     private readonly ITimeProvider _time;
 
@@ -38,27 +40,27 @@ public sealed class SchemeSubmissionYearValidator : AbstractValidator<SchemeSubm
 
         RuleFor(request => request.CompliancePeriodYear)
             .NotNull()
-            .OverridePropertyName("compliancePeriodYear")
+            .OverridePropertyName(CompliancePeriodYear)
             .WithMessage(CalculationDataValidationMessages.CompliancePeriodYearRequired);
 
         When(request => request.CompliancePeriodYear is int year && CalendarYear.Contains(year), () =>
         {
             RuleFor(request => request.CompliancePeriodYear)
                 .Must(year => year is int value && value <= _time.UtcNow.Year)
-                .OverridePropertyName("compliancePeriodYear")
+                .OverridePropertyName(CompliancePeriodYear)
                 .WithMessage(CalculationDataValidationMessages.CompliancePeriodYearAfterCurrent);
 
             RuleFor(request => request.CompliancePeriodYear)
                 .Must(year => year is int value && WindowStartsInRange(value))
                 .When(request => request.CompliancePeriodYear is int value && value <= _time.UtcNow.Year)
-                .OverridePropertyName("compliancePeriodYear")
+                .OverridePropertyName(CompliancePeriodYear)
                 .WithMessage(CalculationDataValidationMessages.WindowOutsideCalendar);
         });
 
         RuleFor(request => request.CompliancePeriodYear)
             .Must(year => year is int value && CalendarYear.Contains(value))
             .When(request => request.CompliancePeriodYear is not null)
-            .OverridePropertyName("compliancePeriodYear")
+            .OverridePropertyName(CompliancePeriodYear)
             .WithMessage(CalculationDataValidationMessages.CompliancePeriodYearRange);
 
         RuleFor(request => request.Trigger)

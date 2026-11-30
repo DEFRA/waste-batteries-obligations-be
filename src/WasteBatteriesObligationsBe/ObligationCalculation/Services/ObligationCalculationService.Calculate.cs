@@ -22,7 +22,7 @@ public partial class ObligationCalculationService
     {
         ArgumentNullException.ThrowIfNull(calculation);
         calculation = calculation.Trimmed();
-        var result = await dependencies.CalculationDataValidator.ValidateAsync(calculation, cancellationToken);
+        var result = await dependencies.Validators.CalculationData.ValidateAsync(calculation, cancellationToken);
         if (!result.IsValid)
         {
             // The future caller is event processing, which cannot correct the payload.

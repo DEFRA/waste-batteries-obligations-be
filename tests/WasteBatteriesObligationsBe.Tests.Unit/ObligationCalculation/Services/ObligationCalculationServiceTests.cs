@@ -50,9 +50,10 @@ public partial class ObligationCalculationServiceTests
                 repository,
                 unitOfWork ?? Substitute.For<IUnitOfWork>(),
                 new ObligationCalculationMapper(),
-                new ObligationCalculationBaseValidator(),
-                calculationDataValidator ?? new CalculationDataValidator(options),
-                new SchemeSubmissionYearValidator(options, clock),
+                new ObligationCalculationValidators(
+                    new ObligationCalculationBaseValidator(),
+                    calculationDataValidator ?? new CalculationDataValidator(options),
+                    new SchemeSubmissionYearValidator(options, clock)),
                 options,
                 submissions ?? Substitute.For<IPomSubmissionClient>()),
             clock,

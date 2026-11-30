@@ -21,9 +21,9 @@ public class ExceptionLoggingHandlerTests
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
         var problemDetailsService = Substitute.For<IProblemDetailsService>();
         ProblemDetailsContext? captured = null;
-        problemDetailsService
-            .TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context))
-            .Returns(new ValueTask<bool>(true));
+        SubstituteExtensions.Returns(
+            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
+            new ValueTask<bool>(true));
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var exception = new InvalidOperationException("secret boom");
         var httpContext = new DefaultHttpContext();
@@ -51,9 +51,9 @@ public class ExceptionLoggingHandlerTests
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
         var problemDetailsService = Substitute.For<IProblemDetailsService>();
         ProblemDetailsContext? captured = null;
-        problemDetailsService
-            .TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context))
-            .Returns(new ValueTask<bool>(true));
+        SubstituteExtensions.Returns(
+            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
+            new ValueTask<bool>(true));
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var httpContext = new DefaultHttpContext();
 
@@ -76,9 +76,9 @@ public class ExceptionLoggingHandlerTests
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
         var problemDetailsService = Substitute.For<IProblemDetailsService>();
         ProblemDetailsContext? captured = null;
-        problemDetailsService
-            .TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context))
-            .Returns(new ValueTask<bool>(true));
+        SubstituteExtensions.Returns(
+            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
+            new ValueTask<bool>(true));
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var httpContext = new DefaultHttpContext();
 
