@@ -7,8 +7,6 @@ public static class ObligationCalculationValidationMessages
 
     public const string SchemeOrgIdObjectId = "schemeOrgId must be an ObjectId.";
 
-    public const string SchemeNameRequired = "schemeName is required.";
-
     public const string CompliancePeriodYearRange = "compliancePeriodYear must be a calendar year.";
 
     public const string ObligationTonnesFormat = "obligationTonnes must have exactly 3 decimal places.";
@@ -46,7 +44,9 @@ public static class ObligationCalculationValidationMessages
 
     public const string TargetValueFormat = "parameters.target.value must have exactly 2 decimal places.";
 
-    public const string WindowYearsRange = "parameters.windowYears must be at least 1.";
+    public const string WindowYearsInConfigRange = "parameters.windowYearsInConfig must be at least 1.";
+
+    public const string WindowYearsForCalcRange = "parameters.windowYearsForCalc must be at least 1.";
 
     public const string DenominatorRule = "parameters.denominatorRule must be yearsWithData.";
 
@@ -72,9 +72,6 @@ public static class ObligationCalculationValidationMessages
 
     public const string CurrentCalculationExists =
         "A current obligation calculation already exists for this scheme and compliance year.";
-
-    public const string CurrentCalculationMissing =
-        "A current obligation calculation does not exist for this scheme and compliance year.";
 
     // The version found before the save was no longer current when the new version was written.
     public const string CurrentCalculationChanged =

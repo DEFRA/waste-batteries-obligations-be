@@ -1,12 +1,42 @@
 # waste-batteries-obligations-be
 
-Core delivery C# ASP.NET backend template.
+API for indicative battery compliance scheme obligations, built on the core delivery C# ASP.NET backend template.
 
+The target data model is the Obligation Calculation page in the [waste-batteries-docs](https://github.com/DEFRA/waste-batteries-docs/blob/main/technology/data-architecture/obligation-calculation/README.md) repository. This page describes what this service implements.
+
+* [Obligation calculations](#obligation-calculations)
 * [Install MongoDB](#install-mongodb)
 * [Inspect MongoDB](#inspect-mongodb)
 * [Testing](#testing)
 * [Running](#running)
 * [Dependabot](#dependabot)
+
+
+### Obligation calculations
+
+A calculation is one immutable version for a scheme and compliance year. It is stored in the `obligation-calculations` collection. A later calculation is a new document. The previous document keeps its figure. The same write sets that document's `isCurrent` to false and sets `updatedAtUtc`. `version` starts at 1. `supersedesCalculationId` is null on the first version and, on a later version, is the id of the document it replaces. There is no TTL index.
+
+`ObligationCalculation` in configuration supplies the values copied onto each version. `TargetPercentage` is `45.00`, meaning 45%. `WindowYears` is 3, the compliance year and the two preceding years. `DenominatorRule` is `yearsWithData`.
+
+#### Test endpoint
+
+`POST /obligation-calculations` calculates the obligations affected by one scheme and one submission year. Both are required query parameters: `schemeOrgId` and `compliancePeriodYear`. There is no body. The response is `200 OK` and the body is the calculations stored for this call. `sourceSubmissionIds` are stored and are not in that body.
+
+The route is a test route. It is not registered when the `ENVIRONMENT` process variable is `prod`. It expects a Defra ID bearer token, like the other routes.
+
+The route records a manual trigger. It reads the scheme's current POM submissions from the submissions API. A submission year can change every compliance year whose window includes it, from that year forward up to the current calendar year. A 2024 submission while the current year is 2026 stores new calculations for 2024, 2025 and 2026, when each of those years has a submission of its own.
+
+A compliance year with no submissions of its own is not stored, even when earlier years in its window have data. The response then omits that year. When the only year in range has no submission of its own, the response is `200` with an empty array. A request with no submissions in range at all is a `400` validation problem.
+
+#### The figure
+
+The compliance year is annualised: its tonnes × 4 ÷ its quarters. An earlier year keeps its tonnes, however many quarters it has. The obligation is the average of those annualised tonnes across the years that have a submission, multiplied by the target percentage. A missing submission year does not count, so if calculating for 2026 but there are only submissions for 2025 and 2026 (2024 has no submissions) the calculation only divides by 2 years rather than 3.
+
+`parameters.windowYearsInConfig` is the configured window, currently 3. `parameters.windowYearsForCalc` is how many years in that window have a submission, and is the number the calculation divides by. It is 3 when every year was filed, and lower when a year is missing.
+
+Stored tonnes have 3 decimal places. A midpoint rounds away from zero, so `1.2345` is stored as `1.235`. The obligation uses the unrounded annualised figures, and the same rounding is applied to the stored obligation.
+
+Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
 
 
 ### Docker Compose
@@ -41,7 +71,7 @@ The container starts a single-node replica set named `rs0`. The healthcheck init
 
 #### MongoDB locally
 
-Alternatively install MongoDB locally as a single-node replica set, matching the Compose service.
+Alternatively install MongoDB locally as a single-node replica set, matching the Compose service. A calculation save is a multi-document transaction, so a standalone `mongod` rejects it.
 
 - Install [MongoDB](https://www.mongodb.com/docs/manual/tutorial/#installation) on your local machine
 - Start MongoDB:
@@ -60,7 +90,7 @@ Connect with `directConnection=true`. The development and Compose connection str
 
 #### Retries
 
-Retryable reads and retryable writes stay at the MongoDB .NET driver default, which is on. The connection strings in this repo do not turn them off. A transient network error on a single-document read or write is retried by the driver.
+Retryable reads and retryable writes stay at the MongoDB .NET driver default, which is on. The connection strings in this repo do not turn them off. A transient network error on a single-document read or write is retried by the driver. The calculation save runs in one transaction. The driver retries that transaction when the error is labeled `TransientTransactionError`, and when the commit result is labeled `UnknownTransactionCommitResult`. Ids and timestamps are chosen before the transaction starts, so a retry writes the same documents. Duplicate-key conflicts and validation failures are not retried.
 
 #### MongoDB in CDP environments
 
@@ -90,9 +120,18 @@ dotnet test
 
 `WasteBatteriesObligationsBe.Tests.Unit` covers validators, configuration gating, handlers, and the obligation calculation service without hosting the API.
 
-`WasteBatteriesObligationsBe.Tests.Integration` hosts the API in process with `WebApplicationFactory`. Example endpoint tests substitute repositories with NSubstitute and do not start MongoDB. Obligation calculation tests start MongoDB with Testcontainers and check versions, decimal tonnes, indexes, and stored-document snapshots.
+`WasteBatteriesObligationsBe.Tests.Integration` hosts the API in process with `WebApplicationFactory`. Example endpoint tests substitute repositories with NSubstitute and do not start MongoDB. Obligation calculation tests start MongoDB with Testcontainers, so Docker must be running. They check versions, decimal tonnes, indexes, and stored-document snapshots, including a missing year and a current year with no submissions.
 
 ### Running
+
+When the Batteries services run together locally, each one uses these ports. `dotnet run` binds this API to port 8087.
+
+| Service      | UI   | API  |
+| ------------ | ---- | ---- |
+| Registration | 3000 | 8085 |
+| Submissions  | 3001 | 8086 |
+| Obligations  | 3002 | 8087 |
+| Admin panel  | 3003 | n/a  |
 
 Run CDP-Deployments application:
 ```bash
@@ -110,6 +149,13 @@ to turn the explorer on in Production.
 Local development uses the Defra ID stub values in `appsettings.Development.json`.
 Deployed environments must provide `Jwt__MetadataAddress` and `Jwt__Audience`
 configuration for the real Defra ID/API audience.
+
+Calls to the submissions API use this service's own token, not the caller's Defra ID
+token. Set `SubmitApi__BaseUrl` to
+`https://waste-batteries-submit-backend.<environment>.cdp-int.defra.cloud`.
+The audience is `waste-batteries-submit-backend`. On CDP the token comes from STS
+`GetWebIdentityToken` and is cached for at most 15 minutes. Locally `SubmitApi:Mode`
+is `Development` and `SubmitApi:DevToken` matches the submissions API.
 
 ### SonarCloud
 

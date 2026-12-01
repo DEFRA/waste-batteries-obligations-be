@@ -57,6 +57,21 @@ public class ObligationCalculationMapperTests
     }
 
     [Fact]
+    public void ToNewCalculation_WhenAYearIsNull_ThrowsArgumentException()
+    {
+        // Arrange
+        var calculation = Calculation();
+        calculation.PlacedOnMarketByYear[0] = null!;
+
+        // Act
+        ObligationCalculationModel Act() => Mapper().ToNewCalculation(calculation, s_calculatedAt);
+
+        // Assert
+        var exception = Assert.Throws<ArgumentException>(Act);
+        Assert.Equal("calculation", exception.ParamName);
+    }
+
+    [Fact]
     public void ToNewCalculation_WhenThereAreNoYears_ThrowsArgumentException()
     {
         // Arrange
@@ -121,7 +136,8 @@ public class ObligationCalculationMapperTests
         Parameters = new ObligationParameters
         {
             Target = new ObligationTarget { Type = ObligationTarget.Percentage, Value = "45.00" },
-            WindowYears = 1,
+            WindowYearsInConfig = 1,
+            WindowYearsForCalc = 1,
             DenominatorRule = ObligationParameters.YearsWithData
         },
         Trigger = new ObligationTrigger { Type = ObligationTrigger.Manual, Actor = "regulator.user@example.com", Reason = "Sample" }

@@ -1,17 +1,15 @@
 using MongoDB.Bson;
 using MongoDB.Bson.IO;
 using MongoDB.Driver;
+using NSubstitute.ClearExtensions;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.ObligationCalculation;
 
 public partial class ObligationCalculationEndpointsTests(ObligationCalculationApiFixture fixture)
     : IClassFixture<ObligationCalculationApiFixture>, IAsyncLifetime
 {
-    // A fixed scheme keeps the sample figures stable for the stored snapshot.
-    private const string CreateSchemeOrgId = "674a1b2c3d4e5f6789012345";
-
-    private const string VersionSchemeOrgId = "674a1b2c3d4e5f6789012346";
-
     private const int CompliancePeriodYear = 2026;
 
     // The clock restarts at the fixed instant, so a save lands on the same timestamp in every test.
@@ -19,6 +17,7 @@ public partial class ObligationCalculationEndpointsTests(ObligationCalculationAp
     {
         fixture.Clock.Reset();
         fixture.Logger.Entries.Clear();
+        fixture.Submissions.ClearSubstitute();
         return ValueTask.CompletedTask;
     }
 
@@ -37,29 +36,43 @@ public partial class ObligationCalculationEndpointsTests(ObligationCalculationAp
             .ToListAsync(cancellationToken);
     }
 
-    private static BsonDocument Index(List<BsonDocument> indexes, string name) =>
-        Assert.Single(indexes, candidate => candidate["name"].AsString == name);
-
-    // Generated calculation ids are pinned. The sample figures and source submission ids stay as stored.
-    private static string StoredJson(BsonDocument document, string id)
+    // The API body, with each generated calculation id pinned so the file stays stable.
+    private static string ResponseJson(string json, params string[] ids)
     {
-        var snapshot = document.DeepClone().AsBsonDocument;
-        snapshot["_id"] = ObjectId.Parse(id);
-        return snapshot.ToJson(CanonicalJson);
-    }
-
-    // The previous row is first, then the replacement.
-    private static string StoredPair(BsonDocument previous, BsonDocument replacement)
-    {
-        const string previousId = "000000000000000000000001";
-        var pinnedPrevious = Pin(previous, previousId);
-        var pinnedReplacement = Pin(replacement, "000000000000000000000002");
-        if (pinnedReplacement["supersedesCalculationId"].AsObjectId == previous["_id"].AsObjectId)
+        var calculations = JsonNode.Parse(json)!.AsArray();
+        if (calculations.Count != ids.Length)
         {
-            pinnedReplacement["supersedesCalculationId"] = ObjectId.Parse(previousId);
+            throw new ArgumentException($"Expected {ids.Length} calculations, received {calculations.Count}.");
         }
 
-        return new BsonArray { pinnedPrevious, pinnedReplacement }.ToJson(CanonicalJson);
+        for (var index = 0; index < calculations.Count; index++)
+        {
+            calculations[index]!.AsObject()["id"] = ids[index];
+        }
+
+        return Readable(calculations);
+    }
+
+    // One stored calculation, with its generated id pinned. Figures and source submission ids stay as stored.
+    private static string StoredJson(BsonDocument document, string id) =>
+        Pin(document, id).ToJson(CanonicalJson);
+
+    // Stored calculations in compliance-year order, each with its generated id pinned.
+    private static string StoredJson(IReadOnlyList<BsonDocument> documents, params string[] ids)
+    {
+        var ordered = documents.OrderBy(document => document["compliancePeriodYear"].AsInt32).ToList();
+        if (ordered.Count != ids.Length)
+        {
+            throw new ArgumentException($"Expected {ids.Length} stored calculations, found {ordered.Count}.");
+        }
+
+        var pinned = new BsonArray();
+        for (var index = 0; index < ordered.Count; index++)
+        {
+            pinned.Add(Pin(ordered[index], ids[index]));
+        }
+
+        return pinned.ToJson(CanonicalJson);
     }
 
     private static BsonDocument Pin(BsonDocument document, string id)
@@ -69,10 +82,18 @@ public partial class ObligationCalculationEndpointsTests(ObligationCalculationAp
         return pinned;
     }
 
+    private static string Readable(JsonNode node) => node.ToJsonString(IndentedJson) + "\n";
+
     private static JsonWriterSettings CanonicalJson { get; } = new()
     {
         OutputMode = JsonOutputMode.CanonicalExtendedJson,
         Indent = true,
         NewLineChars = "\n"
+    };
+
+    private static JsonSerializerOptions IndentedJson { get; } = new()
+    {
+        WriteIndented = true,
+        NewLine = "\n"
     };
 }
