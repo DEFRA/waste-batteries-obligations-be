@@ -1,5 +1,7 @@
 using MongoDB.Driver;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models.Filters;
+using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 using WasteBatteriesObligationsBe.Utils.Mongo;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
@@ -30,6 +32,12 @@ public interface IObligationCalculationRepository
     Task<IReadOnlyList<ObligationCalculationModel>> FindBySchemeYearAsync(
         string schemeOrgId,
         int compliancePeriodYear,
+        CancellationToken cancellationToken = default);
+
+    // Every version for the year, latest version first within each scheme.
+    // Scheme narrows that to one scheme. The year is always applied.
+    Task<IReadOnlyList<ObligationCalculationModel>> FindAsync(
+        ObligationCalculationFilter filter,
         CancellationToken cancellationToken = default);
 }
 
@@ -122,6 +130,50 @@ public class ObligationCalculationRepository(IMongoDbClientFactory connectionFac
                 .Descending(calculation => calculation.CalculatedAtUtc)
                 .Ascending(calculation => calculation.Id))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<ObligationCalculationModel>> FindAsync(
+        ObligationCalculationFilter filter,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        return await Collection
+            .Find(Filter(filter))
+            .Sort(ListOrder())
+            .ToListAsync(cancellationToken);
+    }
+
+    // Scheme ascending. Within a scheme, the latest version, then the most recently calculated, then id.
+    internal static SortDefinition<ObligationCalculationModel> ListOrder() =>
+        Builders<ObligationCalculationModel>.Sort
+            .Ascending(calculation => calculation.SchemeOrgId)
+            .Descending(calculation => calculation.Version)
+            .Descending(calculation => calculation.CalculatedAtUtc)
+            .Ascending(calculation => calculation.Id);
+
+    // The year is required, so this cannot become a collection scan. Scheme is applied when it is set.
+    // it returns current and historical versions.
+    internal static FilterDefinition<ObligationCalculationModel> Filter(ObligationCalculationFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        if (!CalendarYear.Contains(filter.CompliancePeriodYear))
+        {
+            throw new ArgumentException("A calculation filter needs a calendar year.", nameof(filter));
+        }
+
+        var builder = Builders<ObligationCalculationModel>.Filter;
+        var filters = new List<FilterDefinition<ObligationCalculationModel>>
+        {
+            builder.Eq(calculation => calculation.CompliancePeriodYear, filter.CompliancePeriodYear)
+        };
+
+        if (filter.SchemeOrgId is not null)
+        {
+            filters.Add(builder.Eq(calculation => calculation.SchemeOrgId, filter.SchemeOrgId));
+        }
+
+        return builder.And(filters);
     }
 
     // A duplicate on the current-version index or the version index.

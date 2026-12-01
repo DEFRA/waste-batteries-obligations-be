@@ -7,7 +7,7 @@ namespace WasteBatteriesObligationsBe.Tests.Unit.ObligationCalculation.Endpoints
 public class ObligationCalculationEndpointsTests
 {
     [Fact]
-    public void MapObligationCalculationEndpoints_WhenCdpProduction_LeavesTemporaryRoutesOffTheTable()
+    public void MapObligationCalculationEndpoints_WhenCdpProduction_MapsTheReadAndLeavesTemporaryRoutesOff()
     {
         // Arrange
         using var app = WebApplication.CreateBuilder().Build();
@@ -17,11 +17,11 @@ public class ObligationCalculationEndpointsTests
         var routes = Routes(app);
 
         // Assert
-        Assert.Empty(routes);
+        Assert.Equal(["GET /obligation-calculations/"], routes);
     }
 
     [Fact]
-    public void MapObligationCalculationEndpoints_WhenNotCdpProduction_MapsTemporaryRoutes()
+    public void MapObligationCalculationEndpoints_WhenNotCdpProduction_MapsTheReadAndTheTemporaryCalculateRoute()
     {
         // Arrange
         using var app = WebApplication.CreateBuilder().Build();
@@ -31,7 +31,9 @@ public class ObligationCalculationEndpointsTests
         var routes = Routes(app);
 
         // Assert
-        Assert.Equal(["POST /obligation-calculations/"], routes);
+        Assert.Equal(
+            ["GET /obligation-calculations/", "POST /obligation-calculations/"],
+            routes);
     }
 
     private static List<string> Routes(WebApplication app) =>

@@ -20,7 +20,7 @@ public class ObligationCalculationIndexesTests
         var args = RenderArgs();
 
         // Assert
-        Assert.Equal(4, indexes.Count);
+        Assert.Equal(5, indexes.Count);
 
         var version = indexes[0];
         Assert.True(version.Options.Unique);
@@ -41,7 +41,14 @@ public class ObligationCalculationIndexesTests
         Assert.Equal("{ \"compliancePeriodYear\" : 1 }", year.Keys.Render(args).ToString());
         Assert.Equal("{ \"isCurrent\" : true }", PartialFilter(year).Render(args).ToString());
 
-        var supersedes = indexes[3];
+        var versionsByYear = indexes[3];
+        Assert.NotEqual(true, versionsByYear.Options?.Unique);
+        Assert.Null(versionsByYear.Options);
+        Assert.Equal(
+            "{ \"compliancePeriodYear\" : 1, \"schemeOrgId\" : 1, \"version\" : -1, \"calculatedAtUtc\" : -1, \"_id\" : 1 }",
+            versionsByYear.Keys.Render(args).ToString());
+
+        var supersedes = indexes[4];
         Assert.True(supersedes.Options.Sparse);
         Assert.Equal("{ \"supersedesCalculationId\" : 1 }", supersedes.Keys.Render(args).ToString());
         Assert.Null(IndexOptions(supersedes).PartialFilterExpression);

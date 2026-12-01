@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Security.Claims;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Endpoints;
@@ -15,19 +16,27 @@ public static class ObligationCalculationEndpoints
     public static RouteGroupBuilder MapObligationCalculationEndpoints(this IEndpointRouteBuilder app) =>
         app.MapObligationCalculationEndpoints(CdpEnvironment.IsProduction(CdpEnvironment.Read()));
 
-    // TEST ONLY - Not registered in production. CDP sets ASPNETCORE_ENVIRONMENT to Production in every
-    // environment, so that name cannot tell production from dev. The platform name is the
-    // ENVIRONMENT variable, and production is "prod".
+    // The read is registered in every environment. The calculate route is a test route.
+    // CDP sets ASPNETCORE_ENVIRONMENT to Production in every environment, so that name
+    // cannot tell production from dev. The platform name is the ENVIRONMENT variable,
+    // and production is "prod".
     internal static RouteGroupBuilder MapObligationCalculationEndpoints(this IEndpointRouteBuilder app, bool isCdpProduction)
     {
         var group = app.MapGroup(RoutePrefix)
             .WithTags("Obligation calculations");
+
+        group.MapGet(string.Empty, GetList)
+            .WithName("GetObligationCalculations")
+            .WithSummary("List obligation calculations")
+            .Produces<IReadOnlyList<ObligationCalculationModel>>()
+            .ProducesValidationProblem();
 
         if (isCdpProduction)
         {
             return group;
         }
 
+        // TEST ONLY - Not registered in production.
         group.MapPost(string.Empty, Calculate)
             .WithName("CalculateObligations")
             .WithSummary("Calculate the obligations affected by a scheme and submission year")
@@ -35,6 +44,17 @@ public static class ObligationCalculationEndpoints
             .ProducesValidationProblem();
 
         return group;
+    }
+
+    // Every stored version for the compliance year, current and historical.
+    // Scheme narrows that year to one scheme. Nothing stored is an empty list.
+    private static async Task<Ok<IReadOnlyList<ObligationCalculationModel>>> GetList(
+        [AsParameters] ObligationCalculationFilterRequest request,
+        [FromServices] IObligationCalculationService obligationCalculationService,
+        CancellationToken cancellationToken)
+    {
+        var calculations = await obligationCalculationService.GetAsync(request, cancellationToken);
+        return TypedResults.Ok(calculations);
     }
 
     // The year is the submission year, the first time or a later change. This route passes a manual

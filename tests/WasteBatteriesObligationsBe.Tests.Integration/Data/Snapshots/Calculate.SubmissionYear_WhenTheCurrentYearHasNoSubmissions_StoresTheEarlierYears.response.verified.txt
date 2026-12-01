@@ -16,19 +16,37 @@
         "year": 2022,
         "tonnes": "1000.000",
         "quartersOfData": 4,
-        "annualisedTonnes": "1000.000"
+        "annualisedTonnes": "1000.000",
+        "sourceSubmissionIds": [
+          "674a1b2c3d4e5f6789202201",
+          "674a1b2c3d4e5f6789202202",
+          "674a1b2c3d4e5f6789202203",
+          "674a1b2c3d4e5f6789202204"
+        ]
       },
       {
         "year": 2023,
         "tonnes": "2000.000",
         "quartersOfData": 4,
-        "annualisedTonnes": "2000.000"
+        "annualisedTonnes": "2000.000",
+        "sourceSubmissionIds": [
+          "674a1b2c3d4e5f6789202301",
+          "674a1b2c3d4e5f6789202302",
+          "674a1b2c3d4e5f6789202303",
+          "674a1b2c3d4e5f6789202304"
+        ]
       },
       {
         "year": 2024,
         "tonnes": "4000.000",
         "quartersOfData": 4,
-        "annualisedTonnes": "4000.000"
+        "annualisedTonnes": "4000.000",
+        "sourceSubmissionIds": [
+          "674a1b2c3d4e5f6789202401",
+          "674a1b2c3d4e5f6789202402",
+          "674a1b2c3d4e5f6789202403",
+          "674a1b2c3d4e5f6789202404"
+        ]
       }
     ],
     "parameters": {
@@ -63,19 +81,37 @@
         "year": 2023,
         "tonnes": "2000.000",
         "quartersOfData": 4,
-        "annualisedTonnes": "2000.000"
+        "annualisedTonnes": "2000.000",
+        "sourceSubmissionIds": [
+          "674a1b2c3d4e5f6789202301",
+          "674a1b2c3d4e5f6789202302",
+          "674a1b2c3d4e5f6789202303",
+          "674a1b2c3d4e5f6789202304"
+        ]
       },
       {
         "year": 2024,
         "tonnes": "4000.000",
         "quartersOfData": 4,
-        "annualisedTonnes": "4000.000"
+        "annualisedTonnes": "4000.000",
+        "sourceSubmissionIds": [
+          "674a1b2c3d4e5f6789202401",
+          "674a1b2c3d4e5f6789202402",
+          "674a1b2c3d4e5f6789202403",
+          "674a1b2c3d4e5f6789202404"
+        ]
       },
       {
         "year": 2025,
         "tonnes": "5000.000",
         "quartersOfData": 4,
-        "annualisedTonnes": "5000.000"
+        "annualisedTonnes": "5000.000",
+        "sourceSubmissionIds": [
+          "674a1b2c3d4e5f6789202501",
+          "674a1b2c3d4e5f6789202502",
+          "674a1b2c3d4e5f6789202503",
+          "674a1b2c3d4e5f6789202504"
+        ]
       }
     ],
     "parameters": {
