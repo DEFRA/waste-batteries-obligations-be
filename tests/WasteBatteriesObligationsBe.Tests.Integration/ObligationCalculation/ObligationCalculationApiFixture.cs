@@ -3,8 +3,10 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using NSubstitute;
 using WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Tests.Common;
 using WasteBatteriesObligationsBe.Tests.Integration.Utils;
 using WasteBatteriesObligationsBe.Utils.Time;
@@ -24,6 +26,8 @@ public sealed class ObligationCalculationApiFixture : MongoApiFixture
 
     public CapturingLogger<ObligationCalculationService> Logger { get; } = new();
 
+    public IPomSubmissionClient Submissions { get; } = Substitute.For<IPomSubmissionClient>();
+
     public IServiceProvider Services => Factory.Services;
 
     public IMongoCollection<BsonDocument> Calculations => Collection(ObligationCalculationRepository.CollectionName);
@@ -34,6 +38,8 @@ public sealed class ObligationCalculationApiFixture : MongoApiFixture
         services.AddSingleton<ITimeProvider>(Clock);
         services.RemoveAll<ILogger<ObligationCalculationService>>();
         services.AddSingleton<ILogger<ObligationCalculationService>>(Logger);
+        services.RemoveAll<IPomSubmissionClient>();
+        services.AddSingleton(Submissions);
     }
 
     protected override void OnStarted()

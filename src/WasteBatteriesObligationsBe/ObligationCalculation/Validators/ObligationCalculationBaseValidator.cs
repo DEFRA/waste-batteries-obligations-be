@@ -17,7 +17,7 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
             .Must(BeAnObjectId)
             .WithMessage(ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
 
-        // TEMPORARY: schemeName may be blank. CalculateAsync stores an empty name until
+        // TEMPORARY: schemeName may be blank. A calculation stores an empty name until
         // Manage Account can supply it. A name is still accepted when the caller has one.
 
         RuleFor(content => content.CompliancePeriodYear)
@@ -38,7 +38,7 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
                 .Must(YearsMatchWindow)
                 .When(content => content.PlacedOnMarketByYear is { Count: > 0 }
                     && content.Parameters is not null
-                    && content.Parameters.WindowYears > 0
+                    && content.Parameters.WindowYearsInConfig > 0
                     && CalendarYear.Contains(content.CompliancePeriodYear))
                 .WithMessage(content => ListItemValidation.PlacedOnMarket(content));
 
@@ -80,9 +80,13 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
                             .WithMessage(ObligationCalculationValidationMessages.TargetValueFormat);
                     });
 
-                RuleFor(content => content.Parameters.WindowYears)
+                RuleFor(content => content.Parameters.WindowYearsInConfig)
                     .GreaterThan(0)
-                    .WithMessage(ObligationCalculationValidationMessages.WindowYearsRange);
+                    .WithMessage(ObligationCalculationValidationMessages.WindowYearsInConfigRange);
+
+                RuleFor(content => content.Parameters.WindowYearsForCalc)
+                    .GreaterThan(0)
+                    .WithMessage(ObligationCalculationValidationMessages.WindowYearsForCalcRange);
 
                 RuleFor(content => content.Parameters.DenominatorRule)
                     .Equal(ObligationParameters.YearsWithData)
@@ -185,13 +189,13 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
 
     private static bool YearsMatchWindow(ObligationCalculationBase calculation, List<PlacedOnMarketYear> years)
     {
-        if (calculation.Parameters is null || years.Count != calculation.Parameters.WindowYears)
+        if (calculation.Parameters is null || years.Count != calculation.Parameters.WindowYearsInConfig)
         {
             return false;
         }
 
         var expected = new HashSet<int>();
-        for (var offset = 0; offset < calculation.Parameters.WindowYears; offset++)
+        for (var offset = 0; offset < calculation.Parameters.WindowYearsInConfig; offset++)
         {
             expected.Add(calculation.CompliancePeriodYear - offset);
         }

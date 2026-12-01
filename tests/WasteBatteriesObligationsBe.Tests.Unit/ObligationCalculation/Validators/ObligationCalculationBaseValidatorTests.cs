@@ -1,3 +1,4 @@
+using FluentValidation;
 using MongoDB.Bson;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
@@ -182,8 +183,9 @@ public class ObligationCalculationBaseValidatorTests
                 Type = ObligationTrigger.Manual,
                 Actor = "regulator.user@example.com",
                 Reason = "Sample recalculation",
-                EventId = "evt-1"
-            }
+            EventId = "evt-1",
+            CorrelationId = "corr-1"
+        }
         };
 
         // Act
@@ -191,6 +193,80 @@ public class ObligationCalculationBaseValidatorTests
 
         // Assert
         Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.EventIdNotAllowed);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.CorrelationIdNotAllowed);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenAnEventTriggerCarriesAReason_RejectsTheTrigger()
+    {
+        // Arrange
+        var content = Content() with
+        {
+            Trigger = new ObligationTrigger
+            {
+                Type = ObligationTrigger.Event,
+                EventId = "evt-1",
+                Actor = "someone",
+                Reason = "because"
+            }
+        };
+
+        // Act
+        var result = await _validator.ValidateAsync(content, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.CorrelationIdRequired);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.ActorNotAllowed);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.ReasonNotAllowed);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheParametersAreWrong_ReturnsEveryError()
+    {
+        // Arrange
+        var content = Content() with
+        {
+            Parameters = new ObligationParameters
+            {
+                Target = new ObligationTarget { Type = "weight", Value = "45" },
+                WindowYearsInConfig = 0,
+                WindowYearsForCalc = 0,
+                DenominatorRule = "allYears"
+            }
+        };
+
+        // Act
+        var result = await _validator.ValidateAsync(content, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.TargetType);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.TargetValueFormat);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.WindowYearsInConfigRange);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.WindowYearsForCalcRange);
+        Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.DenominatorRule);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenAPlacedYearIsIncomplete_ReturnsEveryError()
+    {
+        // Arrange
+        var content = Content();
+        content.PlacedOnMarketByYear[1] = content.PlacedOnMarketByYear[1] with
+        {
+            Year = 99,
+            Tonnes = "1.5",
+            QuartersOfData = 5,
+            SourceSubmissionIds = null!
+        };
+
+        // Act
+        var result = await _validator.ValidateAsync(content, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(ObligationCalculationValidationMessages.YearRange, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(ObligationCalculationValidationMessages.TonnesFormat, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(ObligationCalculationValidationMessages.QuartersRange, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(ObligationCalculationValidationMessages.SourceSubmissionIdsRequired, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -205,6 +281,22 @@ public class ObligationCalculationBaseValidatorTests
         // Assert
         Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.SchemeOrgIdRequired);
         Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.ObligationTonnesFormat);
+    }
+
+    [Fact]
+    public async Task ForPlacedYear_WhenTheYearIsNotInsideACalculation_Throws()
+    {
+        // Arrange
+        var validator = new InlineValidator<PlacedOnMarketYear>();
+        validator.RuleFor(year => year.Tonnes).NotEmpty().ForPlacedYear();
+
+        // Act
+        Task<FluentValidation.Results.ValidationResult> Act() =>
+            validator.ValidateAsync(new PlacedOnMarketYear { Tonnes = string.Empty }, TestContext.Current.CancellationToken);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(Act);
+        Assert.Contains("placed-on-market year", exception.Message, StringComparison.Ordinal);
     }
 
     private static string Year(ObligationCalculationBase content, int index) =>
@@ -232,7 +324,8 @@ public class ObligationCalculationBaseValidatorTests
         Parameters = new ObligationParameters
         {
             Target = new ObligationTarget { Type = ObligationTarget.Percentage, Value = "45.00" },
-            WindowYears = 3,
+            WindowYearsInConfig = 3,
+            WindowYearsForCalc = 2,
             DenominatorRule = ObligationParameters.YearsWithData
         },
         Trigger = new ObligationTrigger

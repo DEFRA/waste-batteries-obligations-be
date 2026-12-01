@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using MongoDB.Bson;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 
 namespace WasteBatteriesObligationsBe.Tests.Unit.ObligationCalculation.Validators;
@@ -52,6 +53,24 @@ public class CalculationDataValidatorTests
             "All submissions must be for the same scheme. "
             + $"submissions[0] (id {first.Id}) has schemeOrgId {first.SchemeOrgId}; "
             + $"submissions[1] (id {second.Id}) has schemeOrgId {second.SchemeOrgId}.");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenANullSubmissionSitsBetweenTwoSchemes_SkipsTheNull()
+    {
+        // Arrange
+        var first = Submission(2026);
+        var second = Submission(2026, schemeOrgId: ObjectId.GenerateNewId().ToString());
+        var request = Data(first, null!, second);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage ==
+            "All submissions must be for the same scheme. "
+            + $"submissions[0] (id {first.Id}) has schemeOrgId {first.SchemeOrgId}; "
+            + $"submissions[2] (id {second.Id}) has schemeOrgId {second.SchemeOrgId}.");
     }
 
     [Fact]
@@ -115,6 +134,34 @@ public class CalculationDataValidatorTests
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenANullSubmissionSitsBetweenARepeatedId_SkipsTheNull()
+    {
+        // Arrange
+        var submission = Submission(2026);
+        var request = Data(submission, null!, submission);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage ==
+            $"Each submission can be included once. id {submission.Id} at submissions[0], submissions[2].");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheWindowIsEmpty_RejectsTheComplianceYear()
+    {
+        // Arrange
+        var validator = new CalculationDataValidator(Options.Create(Config(windowYears: 0)));
+
+        // Act
+        var result = await validator.ValidateAsync(Data(Submission(2026)), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.WindowOutsideCalendar);
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenASubmissionIsNull_RejectsThatIndex()
     {
         // Arrange
@@ -147,7 +194,14 @@ public class CalculationDataValidatorTests
     public async Task ValidateAsync_WhenTonnesHaveTheWrongScale_RejectsTheSubmission()
     {
         // Arrange
-        var submission = Submission(2026) with { Tonnes = ["1.000", "1.5"] };
+        var submission = Submission(2026) with
+        {
+            TonnageEntries =
+            [
+                new PomSubmissionTonnage { Tonnes = "1.000" },
+                new PomSubmissionTonnage { Tonnes = "1.5" }
+            ]
+        };
         var request = Data(submission);
 
         // Act
@@ -156,6 +210,56 @@ public class CalculationDataValidatorTests
         // Assert
         Assert.Contains(result.Errors, error => error.ErrorMessage ==
             $"submissions[0] (id {submission.Id}), tonnes[1]: {CalculationDataValidationMessages.TonnesFormat}");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheComplianceYearIsNotACalendarYear_RejectsIt()
+    {
+        // Arrange
+        var request = Data(Submission(2026)) with { CompliancePeriodYear = 10000 };
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.CompliancePeriodYearRange);
+        Assert.DoesNotContain(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.WindowOutsideCalendar);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheWindowWouldStartBeforeYear1000_RejectsIt()
+    {
+        // Arrange
+        var request = Data(Submission(1000)) with { CompliancePeriodYear = 1000 };
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.WindowOutsideCalendar);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenASubmissionIsMissingItsFields_ReturnsEveryError()
+    {
+        // Arrange
+        var submission = Submission(2026) with
+        {
+            Id = " ",
+            SchemeOrgId = "not-an-id",
+            CompliancePeriodQuarter = " ",
+            TonnageEntries = []
+        };
+        var request = Data(submission);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SubmissionIdRequired, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SchemeOrgIdObjectId, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.QuarterRequired, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.TonnesRequired, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -178,7 +282,7 @@ public class CalculationDataValidatorTests
         Assert.Contains(result.Errors, error => error.ErrorMessage == ObligationCalculationValidationMessages.EventIdRequired);
     }
 
-    private static CalculationData Data(params PomSubmissionForCalculation[] submissions) => new()
+    private static CalculationData Data(params PomSubmissionDocument[] submissions) => new()
     {
         CompliancePeriodYear = 2026,
         Submissions = [.. submissions],
@@ -190,13 +294,13 @@ public class CalculationDataValidatorTests
         }
     };
 
-    private static PomSubmissionForCalculation Submission(int year, string? schemeOrgId = null) => new()
+    private static PomSubmissionDocument Submission(int year, string? schemeOrgId = null) => new()
     {
         Id = ObjectId.GenerateNewId().ToString(),
-        SchemeOrgId = schemeOrgId ?? SchemeOrgId,
+        SchemeOrgId = schemeOrgId ?? s_schemeOrgId,
         CompliancePeriodYear = year,
-        CompliancePeriodQuarter = PomSubmissionForCalculation.Quarter1,
-        Tonnes = ["1.000"]
+        CompliancePeriodQuarter = PomSubmissionDocument.Quarter1,
+        TonnageEntries = [new PomSubmissionTonnage { Tonnes = "1.000" }]
     };
 
     private static ObligationCalculationConfig Config(int windowYears = 3) => new()
@@ -206,5 +310,5 @@ public class CalculationDataValidatorTests
         DenominatorRule = ObligationParameters.YearsWithData
     };
 
-    private static readonly string SchemeOrgId = ObjectId.GenerateNewId().ToString();
+    private static readonly string s_schemeOrgId = ObjectId.GenerateNewId().ToString();
 }
