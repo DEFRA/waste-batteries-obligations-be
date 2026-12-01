@@ -38,7 +38,8 @@ public class PomSubmissionClientTests
                     },
                     pageNumber = 2,
                     pageSize = 25,
-                    totalCount = 40
+                    totalCount = 40,
+                    hasNextPage = true
                 });
             },
             "service-token");
@@ -67,6 +68,7 @@ public class PomSubmissionClientTests
         Assert.Contains("pageNumber=2", query, StringComparison.Ordinal);
         Assert.Contains("pageSize=25", query, StringComparison.Ordinal);
         Assert.Equal(40, page.TotalCount);
+        Assert.True(page.HasNextPage);
         Assert.Equal("1.000", Assert.Single(page.Items).TonnageEntries[0].Tonnes);
     }
 
@@ -110,6 +112,21 @@ public class PomSubmissionClientTests
             harness.Client.ListAsync(new PomSubmissionQuery(), cancellationToken));
 
         Assert.Equal(401, exception.StatusCode);
+    }
+
+    [Fact]
+    public async Task ListAsync_WhenTheApiCannotBeReached_ThrowsBadGateway()
+    {
+        using var harness = Client(
+            _ => throw new HttpRequestException(
+                "No connection could be made because the target machine actively refused it."),
+            "service-token");
+
+        var exception = await Assert.ThrowsAsync<SubmitApiException>(() =>
+            harness.Client.ListAsync(new PomSubmissionQuery(), TestContext.Current.CancellationToken));
+
+        Assert.Equal(502, exception.StatusCode);
+        Assert.Contains("could not be reached", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]

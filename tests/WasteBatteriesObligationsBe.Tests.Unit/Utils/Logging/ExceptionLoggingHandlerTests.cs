@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using NSubstitute;
 using System.Text.Json;
 using WasteBatteriesObligationsBe.Tests.Common;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils.Logging;
 
 namespace WasteBatteriesObligationsBe.Tests.Unit.Utils.Logging;
@@ -20,9 +21,9 @@ public class ExceptionLoggingHandlerTests
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
         var problemDetailsService = Substitute.For<IProblemDetailsService>();
         ProblemDetailsContext? captured = null;
-        problemDetailsService
-            .TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context))
-            .Returns(new ValueTask<bool>(true));
+        SubstituteExtensions.Returns(
+            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
+            new ValueTask<bool>(true));
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var exception = new InvalidOperationException("secret boom");
         var httpContext = new DefaultHttpContext();
@@ -50,9 +51,9 @@ public class ExceptionLoggingHandlerTests
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
         var problemDetailsService = Substitute.For<IProblemDetailsService>();
         ProblemDetailsContext? captured = null;
-        problemDetailsService
-            .TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context))
-            .Returns(new ValueTask<bool>(true));
+        SubstituteExtensions.Returns(
+            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
+            new ValueTask<bool>(true));
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var httpContext = new DefaultHttpContext();
 
@@ -67,6 +68,30 @@ public class ExceptionLoggingHandlerTests
         Assert.Equal("Malformed JSON.", captured.ProblemDetails.Detail);
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
+    }
+
+    [Fact]
+    public async Task TryHandleAsync_WhenTheSubmissionsApiFails_ReturnsThatStatus()
+    {
+        var logger = new CapturingLogger<ExceptionLoggingHandler>();
+        var problemDetailsService = Substitute.For<IProblemDetailsService>();
+        ProblemDetailsContext? captured = null;
+        SubstituteExtensions.Returns(
+            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
+            new ValueTask<bool>(true));
+        var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
+        var httpContext = new DefaultHttpContext();
+
+        await handler.TryHandleAsync(
+            httpContext,
+            new SubmitApiException("Submissions API returned 404 for pom-submissions.", StatusCodes.Status404NotFound),
+            CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status404NotFound, httpContext.Response.StatusCode);
+        Assert.NotNull(captured);
+        Assert.Equal(StatusCodes.Status404NotFound, captured.ProblemDetails.Status);
+        Assert.Equal("Submissions API returned 404 for pom-submissions.", captured.ProblemDetails.Detail);
+        Assert.Empty(logger.Entries);
     }
 
     [Fact]

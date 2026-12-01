@@ -84,6 +84,24 @@ internal static partial class LoggerExtensions
         string path);
 
     [LoggerMessage(
+        EventId = 10,
+        Level = LogLevel.Error,
+        Message = "No current submissions in the window for scheme {SchemeOrgId} compliance year {CompliancePeriodYear}, so no calculation was stored")]
+    public static partial void ObligationCalculationSkipped(
+        this ILogger logger,
+        string schemeOrgId,
+        int compliancePeriodYear);
+
+    [LoggerMessage(
+        EventId = 11,
+        Level = LogLevel.Information,
+        Message = "No submissions for scheme {SchemeOrgId} compliance year {CompliancePeriodYear}, so no calculation was stored")]
+    public static partial void ObligationCalculationYearWithoutSubmissions(
+        this ILogger logger,
+        string schemeOrgId,
+        int compliancePeriodYear);
+
+    [LoggerMessage(
         EventId = 2000,
         Level = LogLevel.Information,
         Message = "Searching for {Name}, found {Result}")]

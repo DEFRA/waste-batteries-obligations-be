@@ -1,12 +1,13 @@
-using FluentValidation;
 using System.Globalization;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils.Logging;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
 // One obligation version from the current POM submissions for a scheme.
-// The target, window and denominator are copied from config onto that version.
+// The target, configured window and denominator are copied from config onto that version.
+// windowYearsForCalc is how many of those years have a submission, which is the denominator.
 public partial class ObligationCalculationService
 {
     // Stored tonnes are rounded to 3 decimal places, rounded up if midpoint (e.g. 1.2345 then it is rounded to 1.235).
@@ -15,35 +16,14 @@ public partial class ObligationCalculationService
 
     private const int TonnesScale = 3;
 
-    public async Task<ObligationCalculationModel> CalculateAsync(
-        CalculationData calculation,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(calculation);
-        calculation = calculation.Trimmed();
-        var result = await dependencies.CalculationDataValidator.ValidateAsync(calculation, cancellationToken);
-        if (!result.IsValid)
-        {
-            // The future caller is event processing, which cannot correct the payload.
-            logger.ObligationCalculationInputInvalid(ValidationErrors(result.Errors));
-            throw new ValidationException(result.Errors);
-        }
-
-        var obligation = ToCalculation(calculation);
-        var current = await dependencies.Repository.FindCurrentAsync(
-            obligation.SchemeOrgId,
-            obligation.CompliancePeriodYear,
-            cancellationToken);
-
-        return current is null
-            ? await CreateAsync(obligation, cancellationToken)
-            : await AddVersionAsync(obligation, cancellationToken);
-    }
-
     // annualisedTonnes for the compliance year is tonnes × 4 ÷ quarters, or zero when the year is missing.
     // Earlier years keep their tonnes, however many quarters they have.
     // The obligation is that average, across the years that have a submission, multiplied by the target percentage (e.g. 45%) from config.
-    private ObligationCalculationBase ToCalculation(CalculationData data)
+    // A compliance year with no submissions of its own is not calculated. Earlier years in the window
+    // can still have data: e.g. on 01/01/2027 if there is unlikely to be any submissions for 2027, so if a 2026
+    // submission is changed we would recalculate the 2026 obligation but not the 2027 one,
+    // A zero return is a submission, so that year is still calculated.
+    private ObligationCalculationBase? ToCalculation(CalculationData data)
     {
         var config = dependencies.Config.Value;
         var complianceYear = data.CompliancePeriodYear;
@@ -71,6 +51,14 @@ public partial class ObligationCalculationService
             throw new InvalidOperationException("A calculation needs a year with a submission.");
         }
 
+        // The compliance year is the last entry and this must have submissions for the calc to take place.
+        // If there are no quarters it means nothing was filed for that year, so we don't calculate.
+        if (placed[^1].QuartersOfData == 0)
+        {
+            logger.ObligationCalculationYearWithoutSubmissions(data.Submissions[0].SchemeOrgId, complianceYear);
+            return null;
+        }
+
         var target = decimal.Parse(config.TargetPercentage, NumberStyles.Number, CultureInfo.InvariantCulture);
         var obligation = unroundedAnnualisedTotal / yearsWithData * target / 100m;
 
@@ -89,7 +77,8 @@ public partial class ObligationCalculationService
                     Type = ObligationTarget.Percentage,
                     Value = config.TargetPercentage
                 },
-                WindowYears = config.WindowYears,
+                WindowYearsInConfig = config.WindowYears,
+                WindowYearsForCalc = yearsWithData,
                 DenominatorRule = config.DenominatorRule
             },
             Trigger = data.Trigger
@@ -99,7 +88,7 @@ public partial class ObligationCalculationService
     private static (PlacedOnMarketYear Entry, decimal UnroundedAnnualised, bool HasData) PlaceYear(
         int year,
         int complianceYear,
-        List<PomSubmissionForCalculation> submissions)
+        List<PomSubmissionDocument> submissions)
     {
         if (submissions.Count == 0)
         {
@@ -115,9 +104,9 @@ public partial class ObligationCalculationService
         decimal tonnes = 0;
         foreach (var submission in submissions)
         {
-            foreach (var value in submission.Tonnes)
+            foreach (var entry in submission.TonnageEntries)
             {
-                tonnes += decimal.Parse(value, NumberStyles.Number, CultureInfo.InvariantCulture);
+                tonnes += decimal.Parse(entry.Tonnes, NumberStyles.Number, CultureInfo.InvariantCulture);
             }
         }
 

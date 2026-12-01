@@ -5,7 +5,8 @@ using WasteBatteriesObligationsBe.Utils.Text;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Models;
 
-// A copy of the policy values used for this version. A later change cannot alter it.
+// The policy values used for this version, and how many years of the window had a submission.
+// A later change cannot alter it.
 [BsonIgnoreExtraElements]
 [BsonNoId]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -16,7 +17,11 @@ public sealed record ObligationParameters
 
     public ObligationTarget Target { get; init; } = new();
 
-    public int WindowYears { get; init; }
+    // The window length copied from config. The placed-on-market list has one entry per year of this window.
+    public int WindowYearsInConfig { get; init; }
+
+    // Years in that window with a submission. This is the denominator. It is lower when a year is missing.
+    public int WindowYearsForCalc { get; init; }
 
     public string DenominatorRule { get; init; } = string.Empty;
 

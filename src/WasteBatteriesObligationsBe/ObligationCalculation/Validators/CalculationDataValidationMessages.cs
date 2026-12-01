@@ -3,9 +3,20 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 // Text for rejected calculation data. The stored calculation has its own messages.
 public static class CalculationDataValidationMessages
 {
+    public const string CompliancePeriodYearRequired = "compliancePeriodYear is required.";
+
     public const string CompliancePeriodYearRange = "compliancePeriodYear must be a calendar year.";
 
+    public const string CompliancePeriodYearAfterCurrent =
+        "compliancePeriodYear cannot be after the current year.";
+
+    public const string SubmissionYearInTheFuture =
+        "A POM submission cannot be for a year after the current year.";
+
     public const string WindowOutsideCalendar = "The compliance window must stay within calendar years.";
+
+    public const string NoCurrentSubmissions =
+        "No current POM submissions were found for this scheme in the years this submission affects.";
 
     public const string SubmissionsRequired = "At least one POM submission is required.";
 

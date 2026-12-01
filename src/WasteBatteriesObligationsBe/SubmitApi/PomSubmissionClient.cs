@@ -2,6 +2,8 @@ using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using WasteBatteriesObligationsBe.Utils.Logging;
+using WasteBatteriesObligationsBe.Utils.Mongo;
+using WasteBatteriesObligationsBe.Utils.Text;
 
 namespace WasteBatteriesObligationsBe.SubmitApi;
 
@@ -22,9 +24,22 @@ public sealed record PomSubmissionQuery
     public int? PageSize { get; init; }
 }
 
-// The fields a later calculation needs. The submissions API returns more, and those are ignored.
+// A POM submission from the submissions API. The payload has more fields, and those are ignored.
+// The calculation uses the id, the scheme, the year, the quarter and the tonnes. Chemistry and the
+// member are not used: the figure is the scheme total, and a quarter counts once anything has been
+// submitted for it. The service trims this before it is validated.
 public sealed record PomSubmissionDocument
 {
+    public const string Quarter1 = "Quarter 1";
+
+    public const string Quarter2 = "Quarter 2";
+
+    public const string Quarter3 = "Quarter 3";
+
+    public const string Quarter4 = "Quarter 4";
+
+    public static readonly string[] Quarters = [Quarter1, Quarter2, Quarter3, Quarter4];
+
     public string Id { get; init; } = string.Empty;
 
     public string SchemeOrgId { get; init; } = string.Empty;
@@ -33,9 +48,22 @@ public sealed record PomSubmissionDocument
 
     public int CompliancePeriodYear { get; init; }
 
+    // One of Quarter 1 to Quarter 4. Distinct values in a year are quartersOfData.
     public string CompliancePeriodQuarter { get; init; } = string.Empty;
 
+    // One entry per reported figure, for example "12.500". The calculation sums them.
     public List<PomSubmissionTonnage> TonnageEntries { get; init; } = [];
+
+    public PomSubmissionDocument Trimmed() => this with
+    {
+        Id = ObjectIds.CanonicalOrOriginal(Id),
+        SchemeOrgId = ObjectIds.CanonicalOrOriginal(SchemeOrgId),
+        MemberOrgId = StringValues.TrimToEmpty(MemberOrgId),
+        CompliancePeriodQuarter = StringValues.TrimToEmpty(CompliancePeriodQuarter),
+        TonnageEntries = TonnageEntries?.ConvertAll(entry => entry is null
+            ? null!
+            : entry with { Tonnes = StringDecimal128Serializer.CanonicalOrOriginal(entry.Tonnes) })!
+    };
 }
 
 public sealed record PomSubmissionTonnage
@@ -52,9 +80,14 @@ public sealed record PomSubmissionPage
     public int PageSize { get; init; }
 
     public int TotalCount { get; init; }
+
+    // The submissions API repeats the last page once the caller walks past the end,
+    // so this is how a reader knows to stop.
+    public bool HasNextPage { get; init; }
 }
 
-public sealed class SubmitApiException(string message, int statusCode) : Exception(message)
+public sealed class SubmitApiException(string message, int statusCode, Exception? innerException = null)
+    : Exception(message, innerException)
 {
     public int StatusCode { get; } = statusCode;
 }
@@ -88,7 +121,20 @@ internal sealed class PomSubmissionClient(
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         // Accepting gzip selects the larger submissions page and compresses that body.
         request.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("gzip"));
-        return await httpClient.SendAsync(request, cancellationToken);
+        try
+        {
+            return await httpClient.SendAsync(request, cancellationToken);
+        }
+        catch (HttpRequestException exception)
+        {
+            // Nothing answered, so there is no HTTP status to pass on. A missing route
+            // is a 404 only after the submissions API accepts the connection.
+            logger.SubmissionsApiCallFailed(StatusCodes.Status502BadGateway, path);
+            throw new SubmitApiException(
+                "The submissions API could not be reached.",
+                StatusCodes.Status502BadGateway,
+                exception);
+        }
     }
 
     private async Task EnsureSuccess(HttpResponseMessage response, string path)
