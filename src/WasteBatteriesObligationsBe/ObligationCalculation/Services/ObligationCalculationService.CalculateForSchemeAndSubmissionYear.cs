@@ -9,8 +9,10 @@ using WasteBatteriesObligationsBe.Utils.Mongo;
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
 // A submission for one year, the first or a later one, can change every compliance year whose
-// window includes it. The current year is the latest year calculated. WindowYears is how many
-// submission years each of those calculations reads, including the years before this one.
+// window includes it. The current year is the latest year considered. A compliance year with no
+// submissions of its own is not calculated. On 1 January that year is in range and has nothing
+// filed yet. WindowYears is how many submission years each calculation reads, including the years
+// before this one.
 public partial class ObligationCalculationService
 {
     public async Task<IReadOnlyList<ObligationCalculationModel>> CalculateForSchemeAndSubmissionYearAsync(
@@ -111,7 +113,13 @@ public partial class ObligationCalculationService
         // Ids and timestamps are allocated before the transaction. The callback only writes,
         // and the driver can run it more than once. A failure stores none of the run.
         // Event processing adds its own writes in this callback, on the same transaction.
+        // A year with no submissions of its own contributes nothing, so the run can have no writes.
         var writes = await PrepareCalculationWritesAsync(pending, cancellationToken);
+        if (writes.Count == 0)
+        {
+            return [];
+        }
+
         var saved = await ExecuteSaveAsync(
             async (transaction, transactionCancellationToken) =>
             {
@@ -133,7 +141,13 @@ public partial class ObligationCalculationService
         var writes = new List<PreparedCalculationWrite>(pending.Count);
         foreach (var data in pending)
         {
-            var prepared = await PrepareAsync(ToCalculation(data), cancellationToken);
+            var calculation = ToCalculation(data);
+            if (calculation is null)
+            {
+                continue;
+            }
+
+            var prepared = await PrepareAsync(calculation, cancellationToken);
             if (prepared.Failures.Count > 0)
             {
                 throw new ValidationException(prepared.Failures);

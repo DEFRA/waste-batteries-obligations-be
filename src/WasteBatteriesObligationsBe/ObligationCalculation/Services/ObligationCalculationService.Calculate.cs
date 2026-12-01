@@ -1,4 +1,3 @@
-using FluentValidation;
 using System.Globalization;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.SubmitApi;
@@ -16,35 +15,13 @@ public partial class ObligationCalculationService
 
     private const int TonnesScale = 3;
 
-    public async Task<ObligationCalculationModel> CalculateAsync(
-        CalculationData calculation,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(calculation);
-        calculation = calculation.Trimmed();
-        var result = await dependencies.Validators.CalculationData.ValidateAsync(calculation, cancellationToken);
-        if (!result.IsValid)
-        {
-            // The future caller is event processing, which cannot correct the payload.
-            logger.ObligationCalculationInputInvalid(ValidationErrors(result.Errors));
-            throw new ValidationException(result.Errors);
-        }
-
-        var obligation = ToCalculation(calculation);
-        var current = await dependencies.Repository.FindCurrentAsync(
-            obligation.SchemeOrgId,
-            obligation.CompliancePeriodYear,
-            cancellationToken);
-
-        return current is null
-            ? await CreateAsync(obligation, cancellationToken)
-            : await AddVersionAsync(obligation, cancellationToken);
-    }
-
     // annualisedTonnes for the compliance year is tonnes × 4 ÷ quarters, or zero when the year is missing.
     // Earlier years keep their tonnes, however many quarters they have.
     // The obligation is that average, across the years that have a submission, multiplied by the target percentage (e.g. 45%) from config.
-    private ObligationCalculationBase ToCalculation(CalculationData data)
+    // A compliance year with no submissions of its own is not calculated. Earlier years in the window
+    // can still have data: on 1 January the current year is in range for an older submission, and nothing
+    // has been filed for it yet. A zero return is a submission, so that year is still calculated.
+    private ObligationCalculationBase? ToCalculation(CalculationData data)
     {
         var config = dependencies.Config.Value;
         var complianceYear = data.CompliancePeriodYear;
@@ -70,6 +47,13 @@ public partial class ObligationCalculationService
         if (yearsWithData == 0)
         {
             throw new InvalidOperationException("A calculation needs a year with a submission.");
+        }
+
+        // The compliance year is the last entry. No quarters means nothing was filed for that year.
+        if (placed[^1].QuartersOfData == 0)
+        {
+            logger.ObligationCalculationYearWithoutSubmissions(data.Submissions[0].SchemeOrgId, complianceYear);
+            return null;
         }
 
         var target = decimal.Parse(config.TargetPercentage, NumberStyles.Number, CultureInfo.InvariantCulture);

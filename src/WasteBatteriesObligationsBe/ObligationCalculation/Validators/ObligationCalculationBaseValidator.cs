@@ -17,7 +17,7 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
             .Must(BeAnObjectId)
             .WithMessage(ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
 
-        // TEMPORARY: schemeName may be blank. CalculateAsync stores an empty name until
+        // TEMPORARY: schemeName may be blank. A calculation stores an empty name until
         // Manage Account can supply it. A name is still accepted when the caller has one.
 
         RuleFor(content => content.CompliancePeriodYear)
