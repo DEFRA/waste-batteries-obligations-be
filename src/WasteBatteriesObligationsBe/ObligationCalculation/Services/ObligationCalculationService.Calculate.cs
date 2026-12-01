@@ -20,8 +20,9 @@ public partial class ObligationCalculationService
     // Earlier years keep their tonnes, however many quarters they have.
     // The obligation is that average, across the years that have a submission, multiplied by the target percentage (e.g. 45%) from config.
     // A compliance year with no submissions of its own is not calculated. Earlier years in the window
-    // can still have data: on 1 January the current year is in range for an older submission, and nothing
-    // has been filed for it yet. A zero return is a submission, so that year is still calculated.
+    // can still have data: e.g. on 01/01/2027 if there is unlikely to be any submissions for 2027, so if a 2026
+    // submission is changed we would recalculate the 2026 obligation but not the 2027 one,
+    // A zero return is a submission, so that year is still calculated.
     private ObligationCalculationBase? ToCalculation(CalculationData data)
     {
         var config = dependencies.Config.Value;
@@ -50,7 +51,8 @@ public partial class ObligationCalculationService
             throw new InvalidOperationException("A calculation needs a year with a submission.");
         }
 
-        // The compliance year is the last entry. No quarters means nothing was filed for that year.
+        // The compliance year is the last entry and this must have submissions for the calc to take place.
+        // If there are no quarters it means nothing was filed for that year, so we don't calculate.
         if (placed[^1].QuartersOfData == 0)
         {
             logger.ObligationCalculationYearWithoutSubmissions(data.Submissions[0].SchemeOrgId, complianceYear);

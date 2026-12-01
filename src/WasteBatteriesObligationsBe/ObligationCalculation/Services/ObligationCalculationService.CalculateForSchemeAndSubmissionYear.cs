@@ -10,9 +10,7 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
 // A submission for one year, the first or a later one, can change every compliance year whose
 // window includes it. The current year is the latest year considered. A compliance year with no
-// submissions of its own is not calculated. On 1 January that year is in range and has nothing
-// filed yet. WindowYears is how many submission years each calculation reads, including the years
-// before this one.
+// submissions of its own is not calculated.
 public partial class ObligationCalculationService
 {
     public async Task<IReadOnlyList<ObligationCalculationModel>> CalculateForSchemeAndSubmissionYearAsync(

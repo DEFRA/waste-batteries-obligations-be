@@ -34,8 +34,8 @@
   },
   "trigger" : {
     "type" : "manual",
-    "actor" : "obligations-service",
-    "reason" : "POM submission for 2026"
+    "actor" : "user-123",
+    "reason" : "POM submission for scheme 674a1b2c3d4e5f6789012471 in 2026"
   },
   "schemaVersion" : { "$numberInt" : "1" },
   "version" : { "$numberInt" : "1" },

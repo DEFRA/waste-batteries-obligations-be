@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
+using System.Security.Claims;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
@@ -40,6 +41,7 @@ public static class ObligationCalculationEndpoints
     // trigger. Event processing calls the same service method with an event trigger.
     private static async Task<Ok<IReadOnlyList<ObligationCalculationModel>>> Calculate(
         [AsParameters] ObligationCalculationKey key,
+        ClaimsPrincipal user,
         [FromServices] IObligationCalculationService obligationCalculationService,
         CancellationToken cancellationToken)
     {
@@ -48,19 +50,19 @@ public static class ObligationCalculationEndpoints
             {
                 SchemeOrgId = key.SchemeOrgId,
                 CompliancePeriodYear = key.CompliancePeriodYear,
-                Trigger = SubmissionTrigger(key.CompliancePeriodYear)
+                Trigger = SubmissionTrigger(user, key.SchemeOrgId, key.CompliancePeriodYear)
             },
             cancellationToken);
         return TypedResults.Ok(calculations);
     }
 
-    // The actor marks a calculation started from this route. The reason names the submission year
-    // and covers a first calculation and a later one.
-    private static ObligationTrigger SubmissionTrigger(int year) => new()
+    // The actor is the caller. The reason names the scheme and the submission year, for a first
+    // calculation or a later one. Jwt:UserIdClaim is the name claim, so Identity.Name is that id.
+    private static ObligationTrigger SubmissionTrigger(ClaimsPrincipal user, string schemeOrgId, int year) => new()
     {
         Type = ObligationTrigger.Manual,
-        Actor = "obligations-service",
-        Reason = $"POM submission for {year.ToString(CultureInfo.InvariantCulture)}"
+        Actor = user.Identity?.Name ?? user.FindFirstValue("sub"),
+        Reason = $"POM submission for scheme {schemeOrgId} in {year.ToString(CultureInfo.InvariantCulture)}"
     };
 }
 
