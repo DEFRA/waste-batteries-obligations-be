@@ -104,8 +104,8 @@ internal static class ListItemValidation
 
     public static string PlacedOnMarket(ObligationCalculationBase calculation)
     {
-        var expected = new List<int>(calculation.Parameters.WindowYears);
-        for (var offset = calculation.Parameters.WindowYears - 1; offset >= 0; offset--)
+        var expected = new List<int>(calculation.Parameters.WindowYearsInConfig);
+        for (var offset = calculation.Parameters.WindowYearsInConfig - 1; offset >= 0; offset--)
         {
             expected.Add(calculation.CompliancePeriodYear - offset);
         }

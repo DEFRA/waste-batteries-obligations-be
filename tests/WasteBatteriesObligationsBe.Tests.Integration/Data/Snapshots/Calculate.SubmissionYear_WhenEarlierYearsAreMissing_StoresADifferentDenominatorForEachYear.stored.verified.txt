@@ -1,0 +1,91 @@
+[{
+    "_id" : { "$oid" : "000000000000000000000001" },
+    "schemeOrgId" : { "$oid" : "674a1b2c3d4e5f6789012473" },
+    "schemeName" : "",
+    "compliancePeriodYear" : { "$numberInt" : "2025" },
+    "obligationTonnes" : { "$numberDecimal" : "900.000" },
+    "placedOnMarketByYear" : [{
+        "year" : { "$numberInt" : "2023" },
+        "tonnes" : { "$numberDecimal" : "0.000" },
+        "quartersOfData" : { "$numberInt" : "0" },
+        "annualisedTonnes" : { "$numberDecimal" : "0.000" },
+        "sourceSubmissionIds" : []
+      }, {
+        "year" : { "$numberInt" : "2024" },
+        "tonnes" : { "$numberDecimal" : "0.000" },
+        "quartersOfData" : { "$numberInt" : "0" },
+        "annualisedTonnes" : { "$numberDecimal" : "0.000" },
+        "sourceSubmissionIds" : []
+      }, {
+        "year" : { "$numberInt" : "2025" },
+        "tonnes" : { "$numberDecimal" : "2000.000" },
+        "quartersOfData" : { "$numberInt" : "4" },
+        "annualisedTonnes" : { "$numberDecimal" : "2000.000" },
+        "sourceSubmissionIds" : [{ "$oid" : "674a1b2c3d4e5f6789202501" }, { "$oid" : "674a1b2c3d4e5f6789202502" }, { "$oid" : "674a1b2c3d4e5f6789202503" }, { "$oid" : "674a1b2c3d4e5f6789202504" }]
+      }],
+    "parameters" : {
+      "target" : {
+        "type" : "percentage",
+        "value" : { "$numberDecimal" : "45.00" }
+      },
+      "windowYearsInConfig" : { "$numberInt" : "3" },
+      "windowYearsForCalc" : { "$numberInt" : "1" },
+      "denominatorRule" : "yearsWithData"
+    },
+    "trigger" : {
+      "type" : "manual",
+      "actor" : "obligations-service",
+      "reason" : "POM submission for 2025"
+    },
+    "schemaVersion" : { "$numberInt" : "1" },
+    "version" : { "$numberInt" : "1" },
+    "supersedesCalculationId" : null,
+    "isCurrent" : true,
+    "calculatedAtUtc" : { "$date" : { "$numberLong" : "1795168800003" } },
+    "updatedAtUtc" : null
+  }, {
+    "_id" : { "$oid" : "000000000000000000000002" },
+    "schemeOrgId" : { "$oid" : "674a1b2c3d4e5f6789012473" },
+    "schemeName" : "",
+    "compliancePeriodYear" : { "$numberInt" : "2026" },
+    "obligationTonnes" : { "$numberDecimal" : "2250.000" },
+    "placedOnMarketByYear" : [{
+        "year" : { "$numberInt" : "2024" },
+        "tonnes" : { "$numberDecimal" : "0.000" },
+        "quartersOfData" : { "$numberInt" : "0" },
+        "annualisedTonnes" : { "$numberDecimal" : "0.000" },
+        "sourceSubmissionIds" : []
+      }, {
+        "year" : { "$numberInt" : "2025" },
+        "tonnes" : { "$numberDecimal" : "2000.000" },
+        "quartersOfData" : { "$numberInt" : "4" },
+        "annualisedTonnes" : { "$numberDecimal" : "2000.000" },
+        "sourceSubmissionIds" : [{ "$oid" : "674a1b2c3d4e5f6789202501" }, { "$oid" : "674a1b2c3d4e5f6789202502" }, { "$oid" : "674a1b2c3d4e5f6789202503" }, { "$oid" : "674a1b2c3d4e5f6789202504" }]
+      }, {
+        "year" : { "$numberInt" : "2026" },
+        "tonnes" : { "$numberDecimal" : "8000.000" },
+        "quartersOfData" : { "$numberInt" : "4" },
+        "annualisedTonnes" : { "$numberDecimal" : "8000.000" },
+        "sourceSubmissionIds" : [{ "$oid" : "674a1b2c3d4e5f6789202601" }, { "$oid" : "674a1b2c3d4e5f6789202602" }, { "$oid" : "674a1b2c3d4e5f6789202603" }, { "$oid" : "674a1b2c3d4e5f6789202604" }]
+      }],
+    "parameters" : {
+      "target" : {
+        "type" : "percentage",
+        "value" : { "$numberDecimal" : "45.00" }
+      },
+      "windowYearsInConfig" : { "$numberInt" : "3" },
+      "windowYearsForCalc" : { "$numberInt" : "2" },
+      "denominatorRule" : "yearsWithData"
+    },
+    "trigger" : {
+      "type" : "manual",
+      "actor" : "obligations-service",
+      "reason" : "POM submission for 2025"
+    },
+    "schemaVersion" : { "$numberInt" : "1" },
+    "version" : { "$numberInt" : "1" },
+    "supersedesCalculationId" : null,
+    "isCurrent" : true,
+    "calculatedAtUtc" : { "$date" : { "$numberLong" : "1795168800003" } },
+    "updatedAtUtc" : null
+  }]

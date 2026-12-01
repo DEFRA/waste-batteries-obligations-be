@@ -28,7 +28,8 @@
         "type" : "percentage",
         "value" : { "$numberDecimal" : "45.00" }
       },
-      "windowYears" : { "$numberInt" : "3" },
+      "windowYearsInConfig" : { "$numberInt" : "3" },
+      "windowYearsForCalc" : { "$numberInt" : "3" },
       "denominatorRule" : "yearsWithData"
     },
     "trigger" : {
@@ -72,7 +73,8 @@
         "type" : "percentage",
         "value" : { "$numberDecimal" : "45.00" }
       },
-      "windowYears" : { "$numberInt" : "3" },
+      "windowYearsInConfig" : { "$numberInt" : "3" },
+      "windowYearsForCalc" : { "$numberInt" : "3" },
       "denominatorRule" : "yearsWithData"
     },
     "trigger" : {
@@ -116,7 +118,8 @@
         "type" : "percentage",
         "value" : { "$numberDecimal" : "45.00" }
       },
-      "windowYears" : { "$numberInt" : "3" },
+      "windowYearsInConfig" : { "$numberInt" : "3" },
+      "windowYearsForCalc" : { "$numberInt" : "3" },
       "denominatorRule" : "yearsWithData"
     },
     "trigger" : {

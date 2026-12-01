@@ -121,7 +121,8 @@ public class ObligationCalculationMapperTests
         Parameters = new ObligationParameters
         {
             Target = new ObligationTarget { Type = ObligationTarget.Percentage, Value = "45.00" },
-            WindowYears = 1,
+            WindowYearsInConfig = 1,
+            WindowYearsForCalc = 1,
             DenominatorRule = ObligationParameters.YearsWithData
         },
         Trigger = new ObligationTrigger { Type = ObligationTrigger.Manual, Actor = "regulator.user@example.com", Reason = "Sample" }

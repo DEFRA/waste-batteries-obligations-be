@@ -36,7 +36,8 @@
         "type": "percentage",
         "value": "45.00"
       },
-      "windowYears": 3,
+      "windowYearsInConfig": 3,
+      "windowYearsForCalc": 3,
       "denominatorRule": "yearsWithData"
     },
     "trigger": {
@@ -82,7 +83,8 @@
         "type": "percentage",
         "value": "45.00"
       },
-      "windowYears": 3,
+      "windowYearsInConfig": 3,
+      "windowYearsForCalc": 3,
       "denominatorRule": "yearsWithData"
     },
     "trigger": {
@@ -128,7 +130,8 @@
         "type": "percentage",
         "value": "45.00"
       },
-      "windowYears": 3,
+      "windowYearsInConfig": 3,
+      "windowYearsForCalc": 3,
       "denominatorRule": "yearsWithData"
     },
     "trigger": {

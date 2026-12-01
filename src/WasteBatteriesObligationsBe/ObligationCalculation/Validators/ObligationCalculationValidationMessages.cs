@@ -44,7 +44,9 @@ public static class ObligationCalculationValidationMessages
 
     public const string TargetValueFormat = "parameters.target.value must have exactly 2 decimal places.";
 
-    public const string WindowYearsRange = "parameters.windowYears must be at least 1.";
+    public const string WindowYearsInConfigRange = "parameters.windowYearsInConfig must be at least 1.";
+
+    public const string WindowYearsForCalcRange = "parameters.windowYearsForCalc must be at least 1.";
 
     public const string DenominatorRule = "parameters.denominatorRule must be yearsWithData.";
 

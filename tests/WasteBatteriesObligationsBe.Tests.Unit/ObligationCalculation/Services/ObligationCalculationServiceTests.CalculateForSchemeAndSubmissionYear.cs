@@ -66,7 +66,8 @@ public partial class ObligationCalculationServiceTests
         Assert.Equal("2250.000", calculation.ObligationTonnes);
         Assert.Equal("45.00", calculation.Parameters.Target.Value);
         Assert.Equal(ObligationTarget.Percentage, calculation.Parameters.Target.Type);
-        Assert.Equal(3, calculation.Parameters.WindowYears);
+        Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(3, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(ObligationParameters.YearsWithData, calculation.Parameters.DenominatorRule);
         Assert.Equal(ObligationTrigger.Manual, calculation.Trigger.Type);
         Assert.Equal("obligations-service", calculation.Trigger.Actor);
@@ -218,6 +219,11 @@ public partial class ObligationCalculationServiceTests
         Assert.Equal([2025, 2026], calculations.Select(calculation => calculation.CompliancePeriodYear).ToArray());
         Assert.Equal("2250.000", calculations[0].ObligationTonnes);
         Assert.Equal("2700.000", calculations[1].ObligationTonnes);
+        Assert.All(calculations, calculation =>
+        {
+            Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+            Assert.Equal(3, calculation.Parameters.WindowYearsForCalc);
+        });
         Assert.Equal([2023, 2024, 2025], calculations[0].PlacedOnMarketByYear.Select(year => year.Year).ToArray());
         Assert.Equal([2024, 2025, 2026], calculations[1].PlacedOnMarketByYear.Select(year => year.Year).ToArray());
         await repository.DidNotReceive().FindCurrentAsync(schemeOrgId, 2027, Arg.Any<CancellationToken>());
@@ -285,6 +291,8 @@ public partial class ObligationCalculationServiceTests
         var calculation = Assert.Single(calculations);
         Assert.Equal(2027, calculation.CompliancePeriodYear);
         Assert.Equal("0.000", calculation.ObligationTonnes);
+        Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(1, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(4, calculation.PlacedOnMarketByYear.Single(year => year.Year == 2027).QuartersOfData);
         Assert.DoesNotContain(logger.Entries, logged => logged.EventId.Id == 11);
     }
@@ -370,6 +378,8 @@ public partial class ObligationCalculationServiceTests
         // Assert
         var calculation = Assert.Single(calculations);
         Assert.Equal("2250.000", calculation.ObligationTonnes);
+        Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(2, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(("0.000", 0, "0.000", false), YearFigures(calculation.PlacedOnMarketByYear[0]));
         Assert.Empty(calculation.PlacedOnMarketByYear[0].SourceSubmissionIds);
         Assert.Equal(("2000.000", 4, "2000.000", false), YearFigures(calculation.PlacedOnMarketByYear[1]));
@@ -398,6 +408,8 @@ public partial class ObligationCalculationServiceTests
         // Assert
         var calculation = Assert.Single(calculations);
         Assert.Equal("1500.000", calculation.ObligationTonnes);
+        Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(3, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(("0.000", 4, "0.000", false), YearFigures(calculation.PlacedOnMarketByYear[0]));
         Assert.NotEmpty(calculation.PlacedOnMarketByYear[0].SourceSubmissionIds);
     }
@@ -452,6 +464,8 @@ public partial class ObligationCalculationServiceTests
         var calculation = Assert.Single(calculations);
         Assert.Equal("500.000", calculation.ObligationTonnes);
         Assert.Equal("50.00", calculation.Parameters.Target.Value);
+        Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(1, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(3, calculation.PlacedOnMarketByYear.Count);
     }
 
@@ -503,6 +517,8 @@ public partial class ObligationCalculationServiceTests
         // Assert
         var calculation = Assert.Single(calculations);
         Assert.Equal(2025, calculation.CompliancePeriodYear);
+        Assert.Equal(1, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(1, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal([2025], calculation.PlacedOnMarketByYear.Select(year => year.Year).ToArray());
         await submissions.Received(1).ListAsync(
             Arg.Is<PomSubmissionQuery>(query =>
@@ -590,6 +606,8 @@ public partial class ObligationCalculationServiceTests
         var calculation = Assert.Single(calculations);
         Assert.Equal(2026, calculation.CompliancePeriodYear);
         Assert.Equal("2700.000", calculation.ObligationTonnes);
+        Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
+        Assert.Equal(1, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(0, calculation.PlacedOnMarketByYear[0].QuartersOfData);
         Assert.Equal(0, calculation.PlacedOnMarketByYear[1].QuartersOfData);
         Assert.Equal(4, calculation.PlacedOnMarketByYear[2].QuartersOfData);

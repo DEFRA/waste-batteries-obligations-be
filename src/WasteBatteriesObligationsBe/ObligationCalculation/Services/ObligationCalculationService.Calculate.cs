@@ -6,7 +6,8 @@ using WasteBatteriesObligationsBe.Utils.Logging;
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
 // One obligation version from the current POM submissions for a scheme.
-// The target, window and denominator are copied from config onto that version.
+// The target, configured window and denominator are copied from config onto that version.
+// windowYearsForCalc is how many of those years have a submission, which is the denominator.
 public partial class ObligationCalculationService
 {
     // Stored tonnes are rounded to 3 decimal places, rounded up if midpoint (e.g. 1.2345 then it is rounded to 1.235).
@@ -74,7 +75,8 @@ public partial class ObligationCalculationService
                     Type = ObligationTarget.Percentage,
                     Value = config.TargetPercentage
                 },
-                WindowYears = config.WindowYears,
+                WindowYearsInConfig = config.WindowYears,
+                WindowYearsForCalc = yearsWithData,
                 DenominatorRule = config.DenominatorRule
             },
             Trigger = data.Trigger

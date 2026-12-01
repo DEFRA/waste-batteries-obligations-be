@@ -249,7 +249,8 @@ public class ObligationCalculationBaseValidatorTests
         Parameters = new ObligationParameters
         {
             Target = new ObligationTarget { Type = ObligationTarget.Percentage, Value = "45.00" },
-            WindowYears = 3,
+            WindowYearsInConfig = 3,
+            WindowYearsForCalc = 2,
             DenominatorRule = ObligationParameters.YearsWithData
         },
         Trigger = new ObligationTrigger
