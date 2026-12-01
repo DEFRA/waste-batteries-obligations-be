@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using NSubstitute;
 using System.Text.Json;
 using WasteBatteriesObligationsBe.Tests.Common;
 using WasteBatteriesObligationsBe.SubmitApi;
@@ -19,17 +18,14 @@ public class ExceptionLoggingHandlerTests
     {
         // Arrange
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
-        var problemDetailsService = Substitute.For<IProblemDetailsService>();
-        ProblemDetailsContext? captured = null;
-        SubstituteExtensions.Returns(
-            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
-            new ValueTask<bool>(true));
+        var problemDetailsService = new CapturingProblemDetailsService();
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var exception = new InvalidOperationException("secret boom");
         var httpContext = new DefaultHttpContext();
 
         // Act
         var handled = await handler.TryHandleAsync(httpContext, exception, CancellationToken.None);
+        var captured = problemDetailsService.Captured;
 
         // Assert
         Assert.True(handled);
@@ -49,16 +45,13 @@ public class ExceptionLoggingHandlerTests
     {
         // Arrange
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
-        var problemDetailsService = Substitute.For<IProblemDetailsService>();
-        ProblemDetailsContext? captured = null;
-        SubstituteExtensions.Returns(
-            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
-            new ValueTask<bool>(true));
+        var problemDetailsService = new CapturingProblemDetailsService();
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var httpContext = new DefaultHttpContext();
 
         // Act
         await handler.TryHandleAsync(httpContext, new BadHttpRequestException("Malformed JSON."), CancellationToken.None);
+        var captured = problemDetailsService.Captured;
 
         // Assert
         Assert.Equal(StatusCodes.Status400BadRequest, httpContext.Response.StatusCode);
@@ -74,11 +67,7 @@ public class ExceptionLoggingHandlerTests
     public async Task TryHandleAsync_WhenTheSubmissionsApiFails_ReturnsThatStatus()
     {
         var logger = new CapturingLogger<ExceptionLoggingHandler>();
-        var problemDetailsService = Substitute.For<IProblemDetailsService>();
-        ProblemDetailsContext? captured = null;
-        SubstituteExtensions.Returns(
-            problemDetailsService.TryWriteAsync(Arg.Do<ProblemDetailsContext>(context => captured = context)),
-            new ValueTask<bool>(true));
+        var problemDetailsService = new CapturingProblemDetailsService();
         var handler = new ExceptionLoggingHandler(logger, problemDetailsService);
         var httpContext = new DefaultHttpContext();
 
@@ -86,6 +75,7 @@ public class ExceptionLoggingHandlerTests
             httpContext,
             new SubmitApiException("Submissions API returned 404 for pom-submissions.", StatusCodes.Status404NotFound),
             CancellationToken.None);
+        var captured = problemDetailsService.Captured;
 
         Assert.Equal(StatusCodes.Status404NotFound, httpContext.Response.StatusCode);
         Assert.NotNull(captured);
@@ -133,5 +123,22 @@ public class ExceptionLoggingHandlerTests
         Assert.Null(entry.Exception);
         Assert.Contains("FieldA: FieldA is the wrong format.", entry.Message, StringComparison.Ordinal);
         Assert.Contains("FieldA: FieldA is too long.", entry.Message, StringComparison.Ordinal);
+    }
+
+    private sealed class CapturingProblemDetailsService : IProblemDetailsService
+    {
+        public ProblemDetailsContext? Captured { get; private set; }
+
+        public ValueTask WriteAsync(ProblemDetailsContext context)
+        {
+            Captured = context;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask<bool> TryWriteAsync(ProblemDetailsContext context)
+        {
+            Captured = context;
+            return ValueTask.FromResult(true);
+        }
     }
 }
