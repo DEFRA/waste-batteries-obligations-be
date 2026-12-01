@@ -73,9 +73,6 @@ public static class ObligationCalculationValidationMessages
     public const string CurrentCalculationExists =
         "A current obligation calculation already exists for this scheme and compliance year.";
 
-    public const string CurrentCalculationMissing =
-        "A current obligation calculation does not exist for this scheme and compliance year.";
-
     // The version found before the save was no longer current when the new version was written.
     public const string CurrentCalculationChanged =
         "The current obligation calculation changed before this version was saved.";

@@ -4,7 +4,6 @@ using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils.Logging;
-using WasteBatteriesObligationsBe.Utils.Mongo;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
@@ -81,7 +80,7 @@ public partial class ObligationCalculationService
             });
         }
 
-        //Saftey check, should always have submissions coming back
+        //Safety check, should always have submissions coming back
         if (pending.Count == 0)
         {
             throw new ValidationException(
@@ -112,8 +111,8 @@ public partial class ObligationCalculationService
         // and the driver can run it more than once. A failure stores none of the run.
         // Event processing adds its own writes in this callback, on the same transaction.
         // A year with no submissions of its own contributes nothing, so the run can have no writes.
-        var writes = await PrepareCalculationWritesAsync(pending, cancellationToken);
-        if (writes.Count == 0)
+        var prepared = await PrepareCalculationsAsync(pending, cancellationToken);
+        if (prepared.Count == 0)
         {
             return [];
         }
@@ -121,22 +120,30 @@ public partial class ObligationCalculationService
         var saved = await ExecuteSaveAsync(
             async (transaction, transactionCancellationToken) =>
             {
-                var stored = await WriteCalculationsAsync(writes, transaction, transactionCancellationToken);
-                return stored;
+                foreach (var calculation in prepared)
+                {
+                    await WriteCalculationAsync(calculation, transaction, transactionCancellationToken);
+                }
+
+                return prepared.ConvertAll(calculation => calculation.Stored);
             },
             cancellationToken);
-        LogStoredCalculations(writes);
+        foreach (var calculation in prepared)
+        {
+            LogStoredCalculation(calculation);
+        }
+
         return saved;
     }
 
     // The current version is read here, outside the transaction, and the row to insert is built
     // with its id and timestamp. The transaction then writes every year or none.
-    private async Task<List<PreparedCalculationWrite>> PrepareCalculationWritesAsync(
+    private async Task<List<PreparedCalculation>> PrepareCalculationsAsync(
         List<CalculationData> pending,
         CancellationToken cancellationToken)
     {
         var calculatedAtUtc = timeProvider.UtcNow;
-        var writes = new List<PreparedCalculationWrite>(pending.Count);
+        var prepared = new List<PreparedCalculation>(pending.Count);
         foreach (var data in pending)
         {
             var calculation = ToCalculation(data);
@@ -145,85 +152,10 @@ public partial class ObligationCalculationService
                 continue;
             }
 
-            var prepared = await PrepareAsync(calculation, cancellationToken);
-            if (prepared.Failures.Count > 0)
-            {
-                throw new ValidationException(prepared.Failures);
-            }
-
-            var current = prepared.Current;
-            var stored = current is null
-                ? dependencies.Mapper.ToNewCalculation(prepared.Calculation, calculatedAtUtc)
-                : dependencies.Mapper.ToNewCalculation(
-                    prepared.Calculation,
-                    calculatedAtUtc,
-                    version: current.Version + 1,
-                    supersedesCalculationId: current.Id);
-            writes.Add(new PreparedCalculationWrite(current, stored, calculatedAtUtc));
+            prepared.Add(await PrepareAsync(calculation, calculatedAtUtc, cancellationToken));
         }
 
-        return writes;
-    }
-
-    private async Task<List<ObligationCalculationModel>> WriteCalculationsAsync(
-        List<PreparedCalculationWrite> writes,
-        IMongoTransaction transaction,
-        CancellationToken cancellationToken)
-    {
-        foreach (var write in writes)
-        {
-            try
-            {
-                if (write.Current is null)
-                {
-                    await dependencies.Repository.CreateAsync(transaction.Session, write.Stored, cancellationToken);
-                }
-                else
-                {
-                    await WriteVersionAsync(
-                        transaction,
-                        write.Current.Id,
-                        write.Stored,
-                        write.CalculatedAtUtc,
-                        cancellationToken);
-                }
-            }
-            catch (DuplicateKeyOnSaveException)
-            {
-                throw new ValidationException(
-                [
-                    CalculationFailure(write.Current is null
-                        ? ObligationCalculationValidationMessages.CurrentCalculationExists
-                        : ObligationCalculationValidationMessages.CurrentCalculationChanged)
-                ]);
-            }
-        }
-
-        return writes.ConvertAll(write => write.Stored);
-    }
-
-    private void LogStoredCalculations(List<PreparedCalculationWrite> writes)
-    {
-        foreach (var write in writes)
-        {
-            if (write.Current is null)
-            {
-                logger.StoredObligationCalculation(
-                    write.Stored.Id,
-                    write.Stored.Version,
-                    write.Stored.SchemeOrgId,
-                    write.Stored.CompliancePeriodYear);
-            }
-            else
-            {
-                logger.StoredObligationCalculationVersion(
-                    write.Stored.Id,
-                    write.Stored.Version,
-                    write.Current.Id,
-                    write.Stored.SchemeOrgId,
-                    write.Stored.CompliancePeriodYear);
-            }
-        }
+        return prepared;
     }
 
     // A submission dated after this year is not an input. Nothing from this run is stored.
@@ -301,9 +233,4 @@ public partial class ObligationCalculationService
 
         return years;
     }
-
-    private sealed record PreparedCalculationWrite(
-        ObligationCalculationModel? Current,
-        ObligationCalculationModel Stored,
-        DateTime CalculatedAtUtc);
 }

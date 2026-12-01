@@ -65,18 +65,23 @@ public partial class ObligationCalculationEndpointsTests
     }
 
     [Fact]
-    public async Task SupersedeCurrentAsync_WhenTheSessionIsMissing_Throws()
+    public async Task SupersedeCurrentAsync_WhenTheSessionOrIdIsMissing_Throws()
     {
         // Arrange
         var cancellationToken = TestContext.Current.CancellationToken;
         var repository = fixture.Services.GetRequiredService<IObligationCalculationRepository>();
+        var client = fixture.Services.GetRequiredService<IMongoDbClientFactory>().GetClient();
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
 
         // Act
-        Task Act() => repository.SupersedeCurrentAsync(null!, ObjectId.GenerateNewId().ToString(), DateTime.UtcNow, cancellationToken);
+        Task MissingSession() => repository.SupersedeCurrentAsync(null!, ObjectId.GenerateNewId().ToString(), DateTime.UtcNow, cancellationToken);
+        Task MissingId() => repository.SupersedeCurrentAsync(session, null!, DateTime.UtcNow, cancellationToken);
 
         // Assert
-        var exception = await Assert.ThrowsAsync<ArgumentNullException>(Act);
-        Assert.Equal("session", exception.ParamName);
+        var missingSession = await Assert.ThrowsAsync<ArgumentNullException>(MissingSession);
+        var missingId = await Assert.ThrowsAsync<ArgumentNullException>(MissingId);
+        Assert.Equal("session", missingSession.ParamName);
+        Assert.Equal("id", missingId.ParamName);
     }
 
     [Fact]
@@ -127,6 +132,46 @@ public partial class ObligationCalculationEndpointsTests
 
         // Assert
         Assert.False(superseded);
+    }
+
+    [Fact]
+    public async Task SupersedeCurrentAsync_WhenACurrentVersionExists_ClearsItAndKeepsTheNextVersionCurrent()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var repository = fixture.Services.GetRequiredService<IObligationCalculationRepository>();
+        var client = fixture.Services.GetRequiredService<IMongoDbClientFactory>().GetClient();
+        using var session = await client.StartSessionAsync(cancellationToken: cancellationToken);
+        var schemeOrgId = ObjectId.GenerateNewId().ToString();
+        var first = Calculation(schemeOrgId);
+        var updatedAt = new DateTime(2026, 11, 20, 10, 0, 2, DateTimeKind.Utc);
+        await repository.CreateAsync(session, first, cancellationToken);
+
+        // Act
+        var cleared = await repository.SupersedeCurrentAsync(session, first.Id, updatedAt, cancellationToken);
+        var currentAfterClear = await repository.FindCurrentAsync(schemeOrgId, CompliancePeriodYear, cancellationToken);
+        var clearedAgain = await repository.SupersedeCurrentAsync(session, first.Id, updatedAt.AddMinutes(1), cancellationToken);
+        var second = new ObligationCalculationModel(
+            first,
+            ObjectId.GenerateNewId().ToString(),
+            updatedAt,
+            version: 2,
+            supersedesCalculationId: first.Id);
+        await repository.CreateAsync(session, second, cancellationToken);
+        var current = await repository.FindCurrentAsync(schemeOrgId, CompliancePeriodYear, cancellationToken);
+        var history = await repository.FindBySchemeYearAsync(schemeOrgId, CompliancePeriodYear, cancellationToken);
+
+        // Assert
+        Assert.True(cleared);
+        Assert.Null(currentAfterClear);
+        Assert.False(clearedAgain);
+        Assert.NotNull(current);
+        Assert.Equal(second.Id, current.Id);
+        Assert.Equal(2, current.Version);
+        Assert.Equal(first.Id, current.SupersedesCalculationId);
+        Assert.Equal([2, 1], history.Select(calculation => calculation.Version).ToArray());
+        Assert.False(history[1].IsCurrent);
+        Assert.Equal(updatedAt, history[1].UpdatedAtUtc);
     }
 
     private static ObligationCalculationModel Calculation(string schemeOrgId)

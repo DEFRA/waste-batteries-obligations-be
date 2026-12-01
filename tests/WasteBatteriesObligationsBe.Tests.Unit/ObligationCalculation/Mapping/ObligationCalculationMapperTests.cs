@@ -57,6 +57,21 @@ public class ObligationCalculationMapperTests
     }
 
     [Fact]
+    public void ToNewCalculation_WhenAYearIsNull_ThrowsArgumentException()
+    {
+        // Arrange
+        var calculation = Calculation();
+        calculation.PlacedOnMarketByYear[0] = null!;
+
+        // Act
+        ObligationCalculationModel Act() => Mapper().ToNewCalculation(calculation, s_calculatedAt);
+
+        // Assert
+        var exception = Assert.Throws<ArgumentException>(Act);
+        Assert.Equal("calculation", exception.ParamName);
+    }
+
+    [Fact]
     public void ToNewCalculation_WhenThereAreNoYears_ThrowsArgumentException()
     {
         // Arrange

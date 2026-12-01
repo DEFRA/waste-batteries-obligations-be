@@ -213,6 +213,56 @@ public class CalculationDataValidatorTests
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenTheComplianceYearIsNotACalendarYear_RejectsIt()
+    {
+        // Arrange
+        var request = Data(Submission(2026)) with { CompliancePeriodYear = 10000 };
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.CompliancePeriodYearRange);
+        Assert.DoesNotContain(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.WindowOutsideCalendar);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheWindowWouldStartBeforeYear1000_RejectsIt()
+    {
+        // Arrange
+        var request = Data(Submission(1000)) with { CompliancePeriodYear = 1000 };
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage == CalculationDataValidationMessages.WindowOutsideCalendar);
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenASubmissionIsMissingItsFields_ReturnsEveryError()
+    {
+        // Arrange
+        var submission = Submission(2026) with
+        {
+            Id = " ",
+            SchemeOrgId = "not-an-id",
+            CompliancePeriodQuarter = " ",
+            TonnageEntries = []
+        };
+        var request = Data(submission);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SubmissionIdRequired, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SchemeOrgIdObjectId, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.QuarterRequired, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.TonnesRequired, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenAnEventTriggerOmitsTheEventId_RejectsTheTrigger()
     {
         // Arrange

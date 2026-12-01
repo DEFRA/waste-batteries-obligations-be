@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using MongoDB.Bson;
 using NSubstitute;
 using System.Net;
 using System.Text.Json;
@@ -24,6 +25,8 @@ public partial class ObligationCalculationEndpointsTests
     private const string MissingYearsSchemeOrgId = "674a1b2c3d4e5f6789012473";
 
     private const string CurrentYearWithoutSubmissionsSchemeOrgId = "674a1b2c3d4e5f6789012474";
+
+    private const string SecondSubmissionSchemeOrgId = "674a1b2c3d4e5f6789012475";
 
     private const string PinnedFirstCalculationId = "000000000000000000000001";
 
@@ -163,6 +166,32 @@ public partial class ObligationCalculationEndpointsTests
                 && query.CompliancePeriodYears != null
                 && query.CompliancePeriodYears.SequenceEqual(Years2022To2026)),
             Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SubmissionYear_WhenTheYearIsSubmittedAgain_StoresTheNextVersion()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        ReturnSubmissions(SecondSubmissionSchemeOrgId);
+        using var client = fixture.CreateClient();
+
+        // Act
+        var first = await client.PostAsync(AmendedPath(SecondSubmissionSchemeOrgId, 2026), null, cancellationToken);
+        var second = await client.PostAsync(AmendedPath(SecondSubmissionSchemeOrgId, 2026), null, cancellationToken);
+        var stored = await Stored(SecondSubmissionSchemeOrgId, cancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(2, stored.Count);
+        Assert.Equal(1, stored[0]["version"].AsInt32);
+        Assert.False(stored[0]["isCurrent"].AsBoolean);
+        Assert.Equal(BsonType.DateTime, stored[0]["updatedAtUtc"].BsonType);
+        Assert.Equal(2, stored[1]["version"].AsInt32);
+        Assert.True(stored[1]["isCurrent"].AsBoolean);
+        Assert.True(stored[1]["updatedAtUtc"].IsBsonNull);
+        Assert.Equal(stored[0]["_id"], stored[1]["supersedesCalculationId"]);
     }
 
     [Fact]

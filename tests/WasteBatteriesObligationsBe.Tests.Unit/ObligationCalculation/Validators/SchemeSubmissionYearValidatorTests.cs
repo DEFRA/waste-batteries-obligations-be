@@ -150,7 +150,7 @@ public class SchemeSubmissionYearValidatorTests
         var request = Request(
             ObjectId.GenerateNewId().ToString(),
             2026,
-            new ObligationTrigger { Type = ObligationTrigger.Event, CorrelationId = "corr-1", Actor = "someone" });
+            new ObligationTrigger { Type = ObligationTrigger.Event, Actor = "someone", Reason = "because" });
 
         // Act
         var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
@@ -162,15 +162,23 @@ public class SchemeSubmissionYearValidatorTests
                 && error.ErrorMessage == ObligationCalculationValidationMessages.EventIdRequired);
         Assert.Contains(
             result.Errors,
+            error => error.PropertyName == "trigger.correlationId"
+                && error.ErrorMessage == ObligationCalculationValidationMessages.CorrelationIdRequired);
+        Assert.Contains(
+            result.Errors,
             error => error.PropertyName == "trigger.actor"
                 && error.ErrorMessage == ObligationCalculationValidationMessages.ActorNotAllowed);
+        Assert.Contains(
+            result.Errors,
+            error => error.PropertyName == "trigger.reason"
+                && error.ErrorMessage == ObligationCalculationValidationMessages.ReasonNotAllowed);
     }
 
     [Fact]
     public async Task ValidateAsync_WhenAManualRunSetsAnEventId_RejectsTheTrigger()
     {
         // Arrange
-        var trigger = Manual() with { EventId = "evt-1", Reason = "  " };
+        var trigger = Manual() with { EventId = "evt-1", CorrelationId = "corr-1", Reason = "  " };
         var request = Request(ObjectId.GenerateNewId().ToString(), 2026, trigger);
 
         // Act
@@ -181,6 +189,10 @@ public class SchemeSubmissionYearValidatorTests
             result.Errors,
             error => error.PropertyName == "trigger.eventId"
                 && error.ErrorMessage == ObligationCalculationValidationMessages.EventIdNotAllowed);
+        Assert.Contains(
+            result.Errors,
+            error => error.PropertyName == "trigger.correlationId"
+                && error.ErrorMessage == ObligationCalculationValidationMessages.CorrelationIdNotAllowed);
         Assert.Contains(
             result.Errors,
             error => error.PropertyName == "trigger.reason"

@@ -9,14 +9,6 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Services;
 
 public interface IObligationCalculationService
 {
-    Task<ObligationCalculationModel> CreateAsync(
-        ObligationCalculationBase calculation,
-        CancellationToken cancellationToken = default);
-
-    Task<ObligationCalculationModel> AddVersionAsync(
-        ObligationCalculationBase calculation,
-        CancellationToken cancellationToken = default);
-
     // Reads the current submissions and stores a calculation for each compliance year the submission
     // year affects, up to the current year. A year with no submissions of its own is left out.
     // On 1 January that current year is in range and has nothing filed yet. Those calculations are
@@ -30,9 +22,8 @@ public interface IObligationCalculationService
         CancellationToken cancellationToken = default);
 }
 
-// Creates and new versions are in the Save partial.
 // The calculation from POM submissions is in the Calculate partial.
-// These helpers are shared by the writes.
+// The save partial turns that calculation into the first version or the next one.
 public partial class ObligationCalculationService(
     ObligationCalculationDependencies dependencies,
     ITimeProvider timeProvider,
