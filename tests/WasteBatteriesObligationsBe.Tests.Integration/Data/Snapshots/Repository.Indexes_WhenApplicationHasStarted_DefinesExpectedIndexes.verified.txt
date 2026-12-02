@@ -16,6 +16,16 @@
   }, {
     "v" : { "$numberInt" : "2" },
     "key" : {
+      "compliancePeriodYear" : { "$numberInt" : "1" },
+      "schemeOrgId" : { "$numberInt" : "1" },
+      "version" : { "$numberInt" : "-1" },
+      "calculatedAtUtc" : { "$numberInt" : "-1" },
+      "_id" : { "$numberInt" : "1" }
+    },
+    "name" : "compliancePeriodYear_1_schemeOrgId_1_version_-1_calculatedAtUtc_-1__id_1"
+  }, {
+    "v" : { "$numberInt" : "2" },
+    "key" : {
       "schemeOrgId" : { "$numberInt" : "1" },
       "compliancePeriodYear" : { "$numberInt" : "1" }
     },

@@ -18,9 +18,15 @@ A calculation is one immutable version for a scheme and compliance year. It is s
 
 `ObligationCalculation` in configuration supplies the values copied onto each version. `TargetPercentage` is `45.00`, meaning 45%. `WindowYears` is 3, the compliance year and the two preceding years. `DenominatorRule` is `yearsWithData`.
 
+#### Read endpoint
+
+`GET /obligation-calculations` returns the stored calculations for one compliance year. `compliancePeriodYear` is required. `schemeOrgId` is optional. When the scheme is omitted, the response is every scheme for that year. The response is `200 OK` and the body is the calculations. It includes the current version and every earlier version. There is no filter to return only the current version, and the year is a single year rather than a list. A scheme and year with nothing stored is `200` with an empty array.
+
+The route is registered in production. It expects a Defra ID bearer token, like the other routes.
+
 #### Test endpoint
 
-`POST /obligation-calculations` calculates the obligations affected by one scheme and one submission year. Both are required query parameters: `schemeOrgId` and `compliancePeriodYear`. There is no body. The response is `200 OK` and the body is the calculations stored for this call. `sourceSubmissionIds` are stored and are not in that body.
+`POST /obligation-calculations` calculates the obligations affected by one scheme and one submission year. Both are required query parameters: `schemeOrgId` and `compliancePeriodYear`. There is no body. The response is `200 OK` and the body is the calculations stored for this call, including `sourceSubmissionIds` on each `placedOnMarketByYear` entry.
 
 The route is a test route. It is not registered when the `ENVIRONMENT` process variable is `prod`. It expects a Defra ID bearer token, like the other routes.
 
@@ -36,7 +42,7 @@ The compliance year is annualised: its tonnes × 4 ÷ its quarters. An earlier y
 
 Stored tonnes have 3 decimal places. A midpoint rounds away from zero, so `1.2345` is stored as `1.235`. The obligation uses the unrounded annualised figures, and the same rounding is applied to the stored obligation.
 
-Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
+Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The collection read uses `compliancePeriodYear`, `schemeOrgId`, `version`, `calculatedAtUtc` and `_id`, so a year returns every version. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
 
 
 ### Docker Compose

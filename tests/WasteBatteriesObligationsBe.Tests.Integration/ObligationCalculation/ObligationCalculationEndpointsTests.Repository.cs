@@ -100,6 +100,21 @@ public partial class ObligationCalculationEndpointsTests
     }
 
     [Fact]
+    public async Task FindAsync_WhenTheFilterIsMissing_Throws()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var repository = fixture.Services.GetRequiredService<IObligationCalculationRepository>();
+
+        // Act
+        Task Act() => repository.FindAsync(null!, cancellationToken);
+
+        // Assert
+        var exception = await Assert.ThrowsAsync<ArgumentNullException>(Act);
+        Assert.Equal("filter", exception.ParamName);
+    }
+
+    [Fact]
     public async Task FindBySchemeYearAsync_WhenSchemeOrgIdIsMissing_Throws()
     {
         // Arrange

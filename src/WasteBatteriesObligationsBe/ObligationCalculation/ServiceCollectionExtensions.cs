@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Mapping;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
 using WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
@@ -33,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IValidator<ObligationCalculationBase>, ObligationCalculationBaseValidator>();
         services.AddScoped<IValidator<CalculationData>, CalculationDataValidator>();
         services.AddScoped<IValidator<SchemeSubmissionYear>, SchemeSubmissionYearValidator>();
+        services.AddScoped<IValidator<ObligationCalculationFilterRequest>, ObligationCalculationFilterRequestValidator>();
         services.AddScoped<ObligationCalculationValidators>();
         services.AddScoped<ObligationCalculationDependencies>();
         services.AddScoped<IObligationCalculationService, ObligationCalculationService>();

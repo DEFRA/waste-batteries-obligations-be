@@ -35,6 +35,16 @@ internal static class ObligationCalculationIndexes
                 PartialFilterExpression = Builders<ObligationCalculationModel>.Filter.Eq(calculation => calculation.IsCurrent, true)
             });
 
+        // Every version for a compliance year, current and historical. The collection read filters by year
+        // and, when set, scheme, then reads schemes in order and the latest version first.
+        var versionsByYear = new CreateIndexModel<ObligationCalculationModel>(
+            builder
+                .Ascending(calculation => calculation.CompliancePeriodYear)
+                .Ascending(calculation => calculation.SchemeOrgId)
+                .Descending(calculation => calculation.Version)
+                .Descending(calculation => calculation.CalculatedAtUtc)
+                .Ascending(calculation => calculation.Id));
+
         var supersedes = new CreateIndexModel<ObligationCalculationModel>(
             builder.Ascending(calculation => calculation.SupersedesCalculationId),
             new CreateIndexOptions<ObligationCalculationModel>
@@ -42,6 +52,6 @@ internal static class ObligationCalculationIndexes
                 Sparse = true
             });
 
-        return [versionPerSchemeYear, currentPerSchemeYear, currentByYear, supersedes];
+        return [versionPerSchemeYear, currentPerSchemeYear, currentByYear, versionsByYear, supersedes];
     }
 }

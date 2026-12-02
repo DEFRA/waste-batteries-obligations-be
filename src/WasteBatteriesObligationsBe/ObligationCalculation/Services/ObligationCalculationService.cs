@@ -1,6 +1,7 @@
 using FluentValidation;
 using FluentValidation.Results;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
 using WasteBatteriesObligationsBe.Utils.Logging;
 using WasteBatteriesObligationsBe.Utils.Mongo;
 using WasteBatteriesObligationsBe.Utils.Time;
@@ -20,10 +21,17 @@ public interface IObligationCalculationService
     Task<IReadOnlyList<ObligationCalculationModel>> CalculateForSchemeAndSubmissionYearAsync(
         SchemeSubmissionYear request,
         CancellationToken cancellationToken = default);
+
+    // Every stored version for the compliance year. Scheme narrows that to one scheme.
+    // A year with nothing stored is an empty list.
+    Task<IReadOnlyList<ObligationCalculationModel>> GetAsync(
+        ObligationCalculationFilterRequest request,
+        CancellationToken cancellationToken = default);
 }
 
 // The calculation from POM submissions is in the Calculate partial.
 // The save partial turns that calculation into the first version or the next one.
+// The query partial reads the stored versions.
 public partial class ObligationCalculationService(
     ObligationCalculationDependencies dependencies,
     ITimeProvider timeProvider,
