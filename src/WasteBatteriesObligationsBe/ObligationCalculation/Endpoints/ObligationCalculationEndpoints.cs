@@ -25,6 +25,8 @@ public static class ObligationCalculationEndpoints
         var group = app.MapGroup(RoutePrefix)
             .WithTags("Obligation calculations");
 
+        // Defra ID or an Entra access token. Entra callers must hold the admin app role.
+        // The scheme is chosen from the token issuer. See Authentication/ServiceCollectionExtensions.
         group.MapGet(string.Empty, GetList)
             .WithName("GetObligationCalculations")
             .WithSummary("List obligation calculations")

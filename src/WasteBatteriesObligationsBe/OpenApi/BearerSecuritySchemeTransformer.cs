@@ -28,7 +28,7 @@ public sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransforme
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             BearerFormat = "JWT",
-            Description = "Defra ID access token."
+            Description = "Defra ID or Entra ID access token. An Entra token must include the admin app role."
         };
 
         var requirement = new OpenApiSecurityRequirement();

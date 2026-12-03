@@ -144,17 +144,15 @@ Run CDP-Deployments application:
 dotnet run --project src/WasteBatteriesObligationsBe --launch-profile Development
 ```
 
-The backend requires a Defra ID access token in the `Authorization: Bearer <token>`
-header for every endpoint except `/health`, `/openapi/v1.json`, and `/swagger`.
-The token is validated against the configured OIDC metadata and audience.
+The backend requires a bearer token in the `Authorization` header for every endpoint except `/health`, `/openapi/v1.json`, and `/swagger`. The token's issuer selects the validator.
 
-Outside Production, Swagger UI is available at `/swagger` and the OpenAPI
-document is available at `/openapi/v1.json`. Set `Swagger:Enabled` to `true`
-to turn the explorer on in Production.
+Defra ID uses `Jwt:MetadataAddress` and `Jwt:Audience`. Locally those are the Defra ID stub in `appsettings.Development.json`. Deployed environments set `Jwt__MetadataAddress` and `Jwt__Audience`.
 
-Local development uses the Defra ID stub values in `appsettings.Development.json`.
-Deployed environments must provide `Jwt__MetadataAddress` and `Jwt__Audience`
-configuration for the real Defra ID/API audience.
+Entra ID is optional. With `Entra:MetadataAddress` and `Entra:Audience` set, the same routes also accept an Entra token. An Entra caller must have the `admin` app role (`Entra:RequiredRole`). Defra ID callers are not checked for that role. The accepted audience is this app registration: the client id, `api://<client-id>`, or `api://<client-id>/Obligations.Read`. A Microsoft Graph token is a different audience and is rejected. `scp` is not checked, so an ID token for this app is accepted as well as an access token. Signing keys are fetched through the CDP proxy when `HTTP_PROXY` is set.
+
+Locally the Entra stub is `http://localhost:3210/entra` with audience `default`. The Development launch profile loads `appsettings.Development.local.json` when that file exists, which is how one machine points at real Entra instead of the stub. That file is gitignored.
+
+Outside Production, Swagger UI is available at `/swagger` and the OpenAPI document is available at `/openapi/v1.json`. Set `Swagger:Enabled` to `true` to turn the explorer on in Production.
 
 Calls to the submissions API use this service's own token, not the caller's Defra ID
 token. Set `SubmitApi__BaseUrl` to
