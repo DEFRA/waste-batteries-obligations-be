@@ -131,7 +131,7 @@ internal sealed class EntraJwtBearerConfigurer(
         options.RefreshOnIssuerKeyNotFound = true;
         options.AutomaticRefreshInterval = jwt.Value.AutomaticRefreshInterval;
         options.RefreshInterval = jwt.Value.RefreshInterval;
-        options.BackchannelHttpHandler = new ProxyHttpMessageHandler(loggerFactory);
+        options.BackchannelHttpHandler = ProxyHttpMessageHandler.Create(loggerFactory);
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

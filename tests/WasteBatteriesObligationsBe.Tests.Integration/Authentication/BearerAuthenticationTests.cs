@@ -71,12 +71,24 @@ public sealed class BearerAuthenticationTests : IDisposable
     }
 
     [Fact]
-    public async Task Get_WithAnEntraTokenForThisApp_ReturnsTheCalculations()
+    public async Task Get_WithAnEntraAccessToken_ReturnsTheCalculations()
     {
-        // The admin panel's ID token has aud = client id and the admin role. It has no scp.
-        var response = await Send(Token(EntraIssuer, EntraClientId, role: "admin"));
+        var response = await Send(Token(
+            EntraIssuer,
+            EntraClientId,
+            role: "admin",
+            scope: "openid Obligations.Read"));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_WithAnEntraIdToken_IsForbidden()
+    {
+        // An ID token has the admin role and no scp.
+        var response = await Send(Token(EntraIssuer, EntraClientId, role: "admin"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
@@ -131,7 +143,7 @@ public sealed class BearerAuthenticationTests : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024");
         request.Headers.Authorization = new AuthenticationHeaderValue(
             "Bearer",
-            Token(EntraIssuer, EntraClientId, role: "admin"));
+            Token(EntraIssuer, EntraClientId, role: "admin", scope: "openid Obligations.Read"));
 
         var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 

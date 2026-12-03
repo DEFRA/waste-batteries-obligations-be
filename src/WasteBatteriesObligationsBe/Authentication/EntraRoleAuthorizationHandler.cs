@@ -8,8 +8,9 @@ namespace WasteBatteriesObligationsBe.Authentication;
 // Marker. The role value lives on EntraConfig so a config change does not rebuild the policy.
 public sealed class EntraRoleRequirement : IAuthorizationRequirement;
 
-// Defra ID callers are unchanged. An Entra caller must hold the admin panel's app role.
-// The claim stays "roles" because MapInboundClaims is off on the Entra handler.
+// Defra ID callers are unchanged. An Entra caller must hold the admin panel's app role
+// and the Obligations.Read delegated scope. An ID token has the role and no scp, so it is refused.
+// The claims stay "roles" and "scp" because MapInboundClaims is off on the Entra handler.
 public sealed class EntraRoleAuthorizationHandler(IOptionsMonitor<EntraConfig> entra)
     : AuthorizationHandler<EntraRoleRequirement>
 {
@@ -18,15 +19,20 @@ public sealed class EntraRoleAuthorizationHandler(IOptionsMonitor<EntraConfig> e
         EntraRoleRequirement requirement)
     {
         var entraCaller = context.User.Identities.Any(IsEntra);
-        if (!entraCaller
-            || context.User.Identities.Any(identity =>
-                identity.HasClaim(EntraConfig.RoleClaim, entra.CurrentValue.RequiredRole)))
+        if (!entraCaller || context.User.Identities.Any(HasAccess))
         {
             context.Succeed(requirement);
         }
 
         return Task.CompletedTask;
     }
+
+    private bool HasAccess(ClaimsIdentity identity) =>
+        identity.HasClaim(EntraConfig.RoleClaim, entra.CurrentValue.RequiredRole)
+        && identity.Claims.Any(claim =>
+            claim.Type == "scp"
+            && claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Contains(EntraConfig.ReadScope, StringComparer.Ordinal));
 
     // JwtBearer does not put the scheme name on the identity. Entra tokens carry tid,
     // or an iss that matches this environment's Entra issuer. Defra ID tokens do not.

@@ -8,10 +8,8 @@ namespace WasteBatteriesObligationsBe.Utils.Http;
 public class ProxyHttpMessageHandler : HttpClientHandler
 {
     [ExcludeFromCodeCoverage]
-    public ProxyHttpMessageHandler(ILoggerFactory loggerFactory)
-        : this(loggerFactory.CreateLogger<ProxyHttpMessageHandler>())
-    {
-    }
+    public static ProxyHttpMessageHandler Create(ILoggerFactory loggerFactory) =>
+        new(loggerFactory.CreateLogger<ProxyHttpMessageHandler>());
 
     [ExcludeFromCodeCoverage]
     public ProxyHttpMessageHandler(ILogger<ProxyHttpMessageHandler> logger)

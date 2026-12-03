@@ -189,7 +189,7 @@ public class EntraRoleAuthorizationHandlerTests
     [Fact]
     public async Task HandleAsync_AllowsEntraWhenTheRoleIsPresent()
     {
-        var context = Context(AuthSchemes.Entra, [new Claim(EntraConfig.RoleClaim, "admin")]);
+        var context = Context(AuthSchemes.Entra, [new Claim(EntraConfig.RoleClaim, "admin"), ReadScope()]);
 
         await Handler().HandleAsync(context);
 
@@ -249,7 +249,8 @@ public class EntraRoleAuthorizationHandlerTests
             "AuthenticationTypes.Federation",
             [
                 new Claim("iss", "http://localhost:3210/entra"),
-                new Claim(EntraConfig.RoleClaim, "admin")
+                new Claim(EntraConfig.RoleClaim, "admin"),
+                ReadScope()
             ]);
 
         await handler.HandleAsync(context);
@@ -257,8 +258,20 @@ public class EntraRoleAuthorizationHandlerTests
         Assert.True(context.HasSucceeded);
     }
 
+    [Fact]
+    public async Task HandleAsync_RejectsAnEntraTokenWithoutTheReadScope()
+    {
+        var context = Context(AuthSchemes.Entra, [new Claim(EntraConfig.RoleClaim, "admin")]);
+
+        await Handler().HandleAsync(context);
+
+        Assert.False(context.HasSucceeded);
+    }
+
     private static EntraRoleAuthorizationHandler Handler() =>
         new(new FixedEntraOptions(new EntraConfig { RequiredRole = "admin" }));
+
+    private static Claim ReadScope() => new("scp", "openid " + EntraConfig.ReadScope);
 
     private static AuthorizationHandlerContext Context(string scheme, IReadOnlyList<Claim> claims)
     {

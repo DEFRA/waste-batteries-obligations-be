@@ -13,9 +13,7 @@ public sealed class EntraConfig
     // Entra's object id. Identity.Name for an Entra caller.
     public const string UserIdClaim = "oid";
 
-    // Accepted alongside the configured audience. The admin panel currently sends an ID token,
-    // whose aud is the client id. An access token for the exposed API uses api://<client-id>
-    // or api://<client-id>/Obligations.Read. scp is not required.
+    // Delegated scope on an Entra access token. An ID token does not carry scp and is refused.
     public const string ReadScope = "Obligations.Read";
 
     // The admin panel's app role. An Entra token without it is signed in but not allowed.
