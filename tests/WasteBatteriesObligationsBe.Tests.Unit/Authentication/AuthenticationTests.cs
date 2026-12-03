@@ -43,6 +43,10 @@ public class AuthenticationServiceCollectionTests
         Assert.Contains("api://admin-client", entra.TokenValidationParameters.ValidAudiences);
         Assert.Contains("admin-client", entra.TokenValidationParameters.ValidAudiences);
         Assert.IsType<ProxyHttpMessageHandler>(entra.BackchannelHttpHandler);
+        foreach (var configure in provider.GetServices<IConfigureOptions<JwtBearerOptions>>())
+        {
+            configure.Configure(new JwtBearerOptions());
+        }
     }
 
     [Fact]
@@ -130,6 +134,20 @@ public class BearerSchemeSelectorTests
         var header = Bearer(new { iss = "https://sts.windows.net/tenant/" });
 
         Assert.Equal(AuthSchemes.Entra, BearerSchemeSelector.Select(header, EntraIssuer));
+    }
+
+    [Fact]
+    public void Select_UsesDefraIdWhenTheIssuerIsNotAnEntraAddress()
+    {
+        Assert.Equal(AuthSchemes.DefraId, BearerSchemeSelector.Select(Bearer(new { aud = "x" }), EntraIssuer));
+        Assert.Equal(AuthSchemes.DefraId, BearerSchemeSelector.Select(Bearer(new { iss = "not a uri" }), EntraIssuer));
+    }
+
+    [Fact]
+    public void Select_UsesDefraIdWhenTheBearerTokenIsBlank()
+    {
+        Assert.Equal(AuthSchemes.DefraId, BearerSchemeSelector.Select("Bearer   ", EntraIssuer));
+        Assert.Equal(AuthSchemes.DefraId, BearerSchemeSelector.Select("Bearer a.b.c", EntraIssuer));
     }
 
     [Theory]
@@ -305,5 +323,68 @@ public class EntraConfigTests
 
         Assert.Equal("http://localhost:3210/entra", config.ResolvedIssuer());
         Assert.Null(config.ValidationError());
+    }
+
+    [Fact]
+    public void ResolvedIssuer_UsesTheConfiguredIssuer()
+    {
+        var config = new EntraConfig
+        {
+            MetadataAddress = "https://login.microsoftonline.com/tenant/v2.0/.well-known/openid-configuration",
+            Issuer = "https://login.microsoftonline.com/tenant/v2.0/",
+            Audience = "admin-client"
+        };
+
+        Assert.Equal("https://login.microsoftonline.com/tenant/v2.0", config.ResolvedIssuer());
+    }
+
+    [Fact]
+    public void ValidationError_WhenMetadataHasNoWellKnownSuffix_AsksForAnIssuer()
+    {
+        var config = new EntraConfig
+        {
+            MetadataAddress = "https://login.microsoftonline.com/tenant/v2.0",
+            Audience = "admin-client"
+        };
+
+        Assert.Null(config.ResolvedIssuer());
+        Assert.Equal(
+            "Entra:Issuer could not be derived from Entra:MetadataAddress. Set Entra:Issuer.",
+            config.ValidationError());
+    }
+
+    [Fact]
+    public void ValidationError_WhenTheRoleIsBlank_SaysTheRoleIsRequired()
+    {
+        var config = new EntraConfig
+        {
+            MetadataAddress = "https://login.microsoftonline.com/tenant/v2.0/.well-known/openid-configuration",
+            Audience = "admin-client",
+            RequiredRole = " "
+        };
+
+        Assert.Equal(
+            "Entra:RequiredRole is required when Entra is configured.",
+            config.ValidationError());
+    }
+
+    [Fact]
+    public void AcceptedAudiences_ReadsTheClientIdFromAScopedApplicationIdUri()
+    {
+        var config = new EntraConfig { Audience = "api://admin-client/Obligations.Read" };
+
+        Assert.Equal(
+            [
+                "api://admin-client/Obligations.Read",
+                "admin-client",
+                "api://admin-client"
+            ],
+            config.AcceptedAudiences());
+    }
+
+    [Fact]
+    public void AcceptedAudiences_IgnoresABlankAudience()
+    {
+        Assert.Empty(new EntraConfig { Audience = "   " }.AcceptedAudiences());
     }
 }

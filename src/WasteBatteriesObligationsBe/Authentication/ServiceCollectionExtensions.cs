@@ -112,7 +112,7 @@ public static class ServiceCollectionExtensions
 internal sealed class EntraJwtBearerConfigurer(
     IOptions<EntraConfig> entra,
     IOptions<JwtConfig> jwt,
-    ILogger<ProxyHttpMessageHandler> proxyLogger) : IConfigureNamedOptions<JwtBearerOptions>
+    ILoggerFactory loggerFactory) : IConfigureNamedOptions<JwtBearerOptions>
 {
     public void Configure(JwtBearerOptions options) => Configure(Options.DefaultName, options);
 
@@ -131,7 +131,7 @@ internal sealed class EntraJwtBearerConfigurer(
         options.RefreshOnIssuerKeyNotFound = true;
         options.AutomaticRefreshInterval = jwt.Value.AutomaticRefreshInterval;
         options.RefreshInterval = jwt.Value.RefreshInterval;
-        options.BackchannelHttpHandler = new ProxyHttpMessageHandler(proxyLogger);
+        options.BackchannelHttpHandler = new ProxyHttpMessageHandler(loggerFactory);
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -120,6 +122,89 @@ public sealed class BearerAuthenticationTests : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Get_WithAnEntraToken_DoesNotLogADefraIdFailure()
+    {
+        var logs = new LogCollector();
+        using var factory = Factory(logs, _key);
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024");
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(EntraIssuer, EntraClientId, role: "admin"));
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var text = logs.Text();
+        Assert.Contains("Successfully validated the token", text);
+        Assert.DoesNotContain("Failed to validate the token", text);
+        Assert.DoesNotContain("Bearer was not authenticated", text);
+    }
+
+    [Fact]
+    public async Task Get_WithADefraIdToken_DoesNotLogAnEntraFailure()
+    {
+        var logs = new LogCollector();
+        using var factory = Factory(logs, _key);
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024");
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(DefraIssuer, DefraAudience));
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var text = logs.Text();
+        Assert.Contains("Successfully validated the token", text);
+        Assert.DoesNotContain("Failed to validate the token", text);
+        Assert.DoesNotContain("Entra was not authenticated", text);
+    }
+
+    [Fact]
+    public async Task Get_WithAnExpiredEntraToken_LogsOnlyTheEntraFailure()
+    {
+        var logs = new LogCollector();
+        using var factory = Factory(logs, _key);
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024");
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(EntraIssuer, EntraClientId, role: "admin", expires: DateTime.UtcNow.AddHours(-1)));
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var text = logs.Text();
+        Assert.Equal(1, Count(text, "Failed to validate the token"));
+        Assert.Contains("Entra was not authenticated", text);
+        Assert.DoesNotContain("Bearer was not authenticated", text);
+    }
+
+    [Fact]
+    public async Task Get_WithAnExpiredDefraIdToken_LogsOnlyTheDefraIdFailure()
+    {
+        var logs = new LogCollector();
+        using var factory = Factory(logs, _key);
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024");
+        request.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Token(DefraIssuer, DefraAudience, expires: DateTime.UtcNow.AddHours(-1)));
+
+        var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var text = logs.Text();
+        Assert.Equal(1, Count(text, "Failed to validate the token"));
+        Assert.Contains("Bearer was not authenticated", text);
+        Assert.DoesNotContain("Entra was not authenticated", text);
+    }
+
+    private static int Count(string text, string value) =>
+        text.Split(value).Length - 1;
+
     public void Dispose()
     {
         _factory.Dispose();
@@ -179,6 +264,86 @@ public sealed class BearerAuthenticationTests : IDisposable
 
     private static string WwwAuthenticate(HttpResponseMessage response) =>
         response.Headers.WwwAuthenticate.ToString();
+
+    private static WebApplicationFactory<Program> Factory(LogCollector logs, RsaSecurityKey key) =>
+        new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Jwt:MetadataAddress"] = $"{DefraIssuer}/.well-known/openid-configuration",
+                    ["Jwt:Audience"] = DefraAudience,
+                    ["Jwt:RequireHttpsMetadata"] = "true",
+                    ["Entra:MetadataAddress"] = $"{EntraIssuer}/.well-known/openid-configuration",
+                    ["Entra:Audience"] = EntraClientId,
+                    ["Entra:RequiredRole"] = "admin",
+                    ["Entra:RequireHttpsMetadata"] = "true"
+                });
+            });
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<IObligationCalculationService, EmptyCalculations>();
+                services.PostConfigure<JwtBearerOptions>(AuthSchemes.DefraId, options =>
+                    UseLocalKeys(options, key, DefraIssuer, DefraAudience));
+                services.PostConfigure<JwtBearerOptions>(AuthSchemes.Entra, options =>
+                    UseLocalKeys(options, key, EntraIssuer));
+                services.AddSingleton<ILoggerFactory>(_ =>
+                    LoggerFactory.Create(logging =>
+                    {
+                        logging.AddProvider(logs);
+                        logging.SetMinimumLevel(LogLevel.Debug);
+                    }));
+            });
+        });
+
+    private sealed class LogCollector : ILoggerProvider
+    {
+        private readonly List<string> _messages = [];
+
+        public string Text()
+        {
+            lock (_messages)
+            {
+                return string.Join('\n', _messages);
+            }
+        }
+
+        public ILogger CreateLogger(string categoryName) => new Collector(categoryName, _messages);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Collector(string category, List<string> messages) : ILogger
+        {
+            public IDisposable BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+            {
+                lock (messages)
+                {
+                    messages.Add($"{category}: {formatter(state, exception)}");
+                }
+            }
+        }
+
+        private sealed class NullScope : IDisposable
+        {
+            public static readonly NullScope Instance = new();
+
+            public void Dispose()
+            {
+            }
+        }
+    }
 
     private sealed class EmptyCalculations : IObligationCalculationService
     {

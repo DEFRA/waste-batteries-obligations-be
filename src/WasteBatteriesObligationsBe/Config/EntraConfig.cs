@@ -115,11 +115,6 @@ public sealed class EntraConfig
             return "Entra:Issuer could not be derived from Entra:MetadataAddress. Set Entra:Issuer.";
         }
 
-        if (AcceptedAudiences().Count == 0)
-        {
-            return "Entra:Audience is required when Entra:MetadataAddress is set.";
-        }
-
         return null;
     }
 
