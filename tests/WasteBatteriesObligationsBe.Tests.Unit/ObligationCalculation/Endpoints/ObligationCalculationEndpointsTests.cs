@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
+using MongoDB.Bson;
+using System.Security.Claims;
 using WasteBatteriesObligationsBe.ObligationCalculation.Endpoints;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 
 namespace WasteBatteriesObligationsBe.Tests.Unit.ObligationCalculation.Endpoints;
 
@@ -34,6 +37,26 @@ public class ObligationCalculationEndpointsTests
         Assert.Equal(
             ["GET /obligation-calculations/", "POST /obligation-calculations/"],
             routes);
+    }
+
+    [Fact]
+    public void SubmissionTrigger_WhenTheSchemeIdHasSurroundingSpaces_KeepsSingleSpacesInTheReason()
+    {
+        // Arrange
+        var schemeOrgId = ObjectId.GenerateNewId().ToString();
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim("sub", "user-123")],
+            authenticationType: "Test",
+            nameType: "sub",
+            roleType: ClaimTypes.Role));
+
+        // Act
+        var trigger = ObligationCalculationEndpoints.SubmissionTrigger(user, $" {schemeOrgId} ", 2026);
+
+        // Assert
+        Assert.Equal(ObligationTrigger.Manual, trigger.Type);
+        Assert.Equal($"POM submission for scheme {schemeOrgId} in 2026", trigger.Reason);
+        Assert.DoesNotContain("  ", trigger.Reason, StringComparison.Ordinal);
     }
 
     private static List<string> Routes(WebApplication app) =>

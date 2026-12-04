@@ -10,7 +10,9 @@ public static class EndpointRouteBuilderExtensions
 {
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapObligationCalculationEndpoints().RequireAuthorization();
+        // Routes opt into Entra themselves. The fallback policy is Defra ID, so this group
+        // must not call RequireAuthorization(): that would combine with the Entra opt-in.
+        app.MapObligationCalculationEndpoints();
 
         // TEMPORARY: Remove before deploying
         app.MapExampleEndpoints().RequireAuthorization();

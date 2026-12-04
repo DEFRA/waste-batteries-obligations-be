@@ -26,6 +26,9 @@ public static class CalculationDataValidationMessages
 
     public const string SubmissionRepeated = "Each submission can be included once.";
 
+    public const string SubmissionMemberPeriodRepeated =
+        "Each scheme, member, year and quarter can be included once.";
+
     public const string SubmissionYearOutsideWindow =
         "Every submission year must be the compliance year or an earlier year in the window.";
 
