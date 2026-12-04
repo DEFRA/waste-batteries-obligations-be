@@ -87,13 +87,20 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IConfigureOptions<JwtBearerOptions>, EntraJwtBearerConfigurer>();
         }
 
-        // Defra ID is unchanged. Entra must also carry the admin panel's app role.
+        // Defra ID is the default and the fallback, so a new route refuses an Entra token
+        // until it opts in with AuthPolicies.Entra. That policy still accepts Defra ID.
         services.AddSingleton<IAuthorizationHandler, EntraRoleAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationHandler, DefraIdAuthorizationHandler>();
+        var defraId = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .AddRequirements(new DefraIdRequirement())
+            .Build();
         services.AddAuthorizationBuilder()
-            .SetDefaultPolicy(new AuthorizationPolicyBuilder()
+            .SetDefaultPolicy(defraId)
+            .SetFallbackPolicy(defraId)
+            .AddPolicy(AuthPolicies.Entra, policy => policy
                 .RequireAuthenticatedUser()
-                .AddRequirements(new EntraRoleRequirement())
-                .Build());
+                .AddRequirements(new EntraRoleRequirement()));
 
         return services;
     }

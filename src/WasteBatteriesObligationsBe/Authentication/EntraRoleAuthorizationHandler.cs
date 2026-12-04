@@ -18,7 +18,7 @@ public sealed class EntraRoleAuthorizationHandler(IOptionsMonitor<EntraConfig> e
         AuthorizationHandlerContext context,
         EntraRoleRequirement requirement)
     {
-        var entraCaller = context.User.Identities.Any(IsEntra);
+        var entraCaller = context.User.Identities.Any(identity => EntraCaller.Is(identity, entra.CurrentValue));
         if (!entraCaller || context.User.Identities.Any(HasAccess))
         {
             context.Succeed(requirement);
@@ -33,10 +33,13 @@ public sealed class EntraRoleAuthorizationHandler(IOptionsMonitor<EntraConfig> e
             claim.Type == "scp"
             && claim.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Contains(EntraConfig.ReadScope, StringComparer.Ordinal));
+}
 
-    // JwtBearer does not put the scheme name on the identity. Entra tokens carry tid,
-    // or an iss that matches this environment's Entra issuer. Defra ID tokens do not.
-    private bool IsEntra(ClaimsIdentity identity)
+// JwtBearer does not put the scheme name on the identity. Entra tokens carry tid,
+// or an iss that matches this environment's Entra issuer. Defra ID tokens do not.
+internal static class EntraCaller
+{
+    public static bool Is(ClaimsIdentity identity, EntraConfig entra)
     {
         if (!identity.IsAuthenticated)
         {
@@ -53,7 +56,7 @@ public sealed class EntraRoleAuthorizationHandler(IOptionsMonitor<EntraConfig> e
             return true;
         }
 
-        var issuer = entra.CurrentValue.ResolvedIssuer();
+        var issuer = entra.ResolvedIssuer();
         return issuer is not null
             && identity.HasClaim(claim =>
                 claim.Type == "iss"

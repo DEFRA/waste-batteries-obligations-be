@@ -268,8 +268,40 @@ public class EntraRoleAuthorizationHandlerTests
         Assert.False(context.HasSucceeded);
     }
 
+    [Fact]
+    public async Task HandleAsync_RefusesAnEntraCallerOnTheDefraIdPolicy()
+    {
+        var context = DefraContext(AuthSchemes.Entra, [new Claim(EntraConfig.RoleClaim, "admin"), ReadScope()]);
+
+        await DefraHandler().HandleAsync(context);
+
+        Assert.False(context.HasSucceeded);
+    }
+
+    [Fact]
+    public async Task HandleAsync_AllowsDefraIdOnTheDefraIdPolicy()
+    {
+        var context = DefraContext(AuthSchemes.DefraId, []);
+
+        await DefraHandler().HandleAsync(context);
+
+        Assert.True(context.HasSucceeded);
+    }
+
     private static EntraRoleAuthorizationHandler Handler() =>
         new(new FixedEntraOptions(new EntraConfig { RequiredRole = "admin" }));
+
+    private static DefraIdAuthorizationHandler DefraHandler() =>
+        new(new FixedEntraOptions(new EntraConfig { RequiredRole = "admin" }));
+
+    private static AuthorizationHandlerContext DefraContext(string scheme, IReadOnlyList<Claim> claims)
+    {
+        var identity = new ClaimsIdentity(claims, scheme, EntraConfig.UserIdClaim, EntraConfig.RoleClaim);
+        return new AuthorizationHandlerContext(
+            [new DefraIdRequirement()],
+            new ClaimsPrincipal(identity),
+            resource: null);
+    }
 
     private static Claim ReadScope() => new("scp", "openid " + EntraConfig.ReadScope);
 

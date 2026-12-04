@@ -62,6 +62,29 @@ public sealed class BearerAuthenticationTests : IDisposable
     }
 
     [Fact]
+    public async Task Post_WithAnEntraAccessToken_IsForbidden()
+    {
+        var response = await Send(
+            HttpMethod.Post,
+            "/obligation-calculations?schemeOrgId=scheme-1&compliancePeriodYear=2024",
+            Token(EntraIssuer, EntraClientId, role: "admin", scope: "openid Obligations.Read"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_WithADefraIdToken_ReturnsTheCalculations()
+    {
+        var response = await Send(
+            HttpMethod.Post,
+            "/obligation-calculations?schemeOrgId=scheme-1&compliancePeriodYear=2024",
+            Token(DefraIssuer, DefraAudience));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("[]", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Get_WithADefraIdToken_ReturnsTheCalculations()
     {
         var response = await Send(Token(DefraIssuer, DefraAudience));
@@ -87,6 +110,19 @@ public sealed class BearerAuthenticationTests : IDisposable
     {
         // An ID token has the admin role and no scp.
         var response = await Send(Token(EntraIssuer, EntraClientId, role: "admin"));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_WithAnEntraTokenForAnotherScope_IsForbidden()
+    {
+        // Submissions.Write is a scope on the same app registration. It does not allow the list.
+        var response = await Send(Token(
+            EntraIssuer,
+            EntraClientId,
+            role: "admin",
+            scope: "Submissions.Write"));
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -223,10 +259,13 @@ public sealed class BearerAuthenticationTests : IDisposable
         _key.Rsa?.Dispose();
     }
 
-    private async Task<HttpResponseMessage> Send(string token)
+    private Task<HttpResponseMessage> Send(string token) =>
+        Send(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024", token);
+
+    private async Task<HttpResponseMessage> Send(HttpMethod method, string path, string token)
     {
         using var client = _factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/obligation-calculations?compliancePeriodYear=2024");
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
@@ -362,7 +401,7 @@ public sealed class BearerAuthenticationTests : IDisposable
         public Task<IReadOnlyList<ObligationCalculationModel>> CalculateForSchemeAndSubmissionYearAsync(
             SchemeSubmissionYear request,
             CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Task.FromResult<IReadOnlyList<ObligationCalculationModel>>([]);
 
         public Task<IReadOnlyList<ObligationCalculationModel>> GetAsync(
             ObligationCalculationFilterRequest request,

@@ -10,6 +10,12 @@ public static class AuthSchemes
     public const string Entra = "Entra";
 
     // Default scheme. Reads the token's issuer and forwards to Defra ID or Entra.
-    // One scheme, so a route that requires a signed-in caller accepts either issuer.
+    // Authorization then decides which routes accept the Entra token.
     public const string Selector = "DefraIdOrEntra";
+}
+
+public static class AuthPolicies
+{
+    // Opt in. A route without this stays Defra ID, including one added later.
+    public const string Entra = "Entra";
 }

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using System.Globalization;
 using System.Security.Claims;
+using WasteBatteriesObligationsBe.Authentication;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
@@ -25,9 +26,10 @@ public static class ObligationCalculationEndpoints
         var group = app.MapGroup(RoutePrefix)
             .WithTags("Obligation calculations");
 
-        // Defra ID or an Entra access token. Entra callers must hold the admin app role.
-        // The scheme is chosen from the token issuer. See Authentication/ServiceCollectionExtensions.
+        // Defra ID, or an Entra access token with the admin app role and Obligations.Read.
+        // This is the opt-in. A route that does not name AuthPolicies.Entra is Defra ID only.
         group.MapGet(string.Empty, GetList)
+            .RequireAuthorization(AuthPolicies.Entra)
             .WithName("GetObligationCalculations")
             .WithSummary("List obligation calculations")
             .Produces<IReadOnlyList<ObligationCalculationModel>>()
@@ -38,8 +40,9 @@ public static class ObligationCalculationEndpoints
             return group;
         }
 
-        // TEST ONLY - Not registered in production.
+        // TEST ONLY - Not registered in production. The default policy is Defra ID.
         group.MapPost(string.Empty, Calculate)
+            .RequireAuthorization()
             .WithName("CalculateObligations")
             .WithSummary("Calculate the obligations affected by a scheme and submission year")
             .Produces<IReadOnlyList<ObligationCalculationModel>>()
