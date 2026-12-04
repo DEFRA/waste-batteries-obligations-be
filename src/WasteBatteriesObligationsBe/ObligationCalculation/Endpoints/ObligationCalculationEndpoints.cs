@@ -82,12 +82,13 @@ public static class ObligationCalculationEndpoints
     }
 
     // The actor is the caller. The reason names the scheme and the submission year, for a first
-    // calculation or a later one. Jwt:UserIdClaim is the name claim, so Identity.Name is that id.
-    private static ObligationTrigger SubmissionTrigger(ClaimsPrincipal user, string schemeOrgId, int year) => new()
+    // calculation or a later one. The scheme id is trimmed so spaces around it do not widen the
+    // gaps in the reason. Jwt:UserIdClaim is the name claim, so Identity.Name is that id.
+    internal static ObligationTrigger SubmissionTrigger(ClaimsPrincipal user, string schemeOrgId, int year) => new()
     {
         Type = ObligationTrigger.Manual,
         Actor = user.Identity?.Name ?? user.FindFirstValue("sub"),
-        Reason = $"POM submission for scheme {schemeOrgId} in {year.ToString(CultureInfo.InvariantCulture)}"
+        Reason = $"POM submission for scheme {schemeOrgId.Trim()} in {year.ToString(CultureInfo.InvariantCulture)}"
     };
 }
 

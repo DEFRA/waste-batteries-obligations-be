@@ -149,6 +149,84 @@ public class CalculationDataValidatorTests
     }
 
     [Fact]
+    public async Task ValidateAsync_WhenTheSameMemberQuarterIsRepeated_RejectsTheData()
+    {
+        // Arrange
+        var memberOrgId = ObjectId.GenerateNewId().ToString();
+        var first = Submission(2026, memberOrgId: memberOrgId);
+        var second = Submission(2026, memberOrgId: memberOrgId);
+        var request = Data(first, second);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage ==
+            "Each scheme, member, year and quarter can be included once. "
+            + $"schemeOrgId {first.SchemeOrgId}, memberOrgId {memberOrgId}, "
+            + $"compliancePeriodYear 2026, compliancePeriodQuarter {PomSubmissionDocument.Quarter1} "
+            + "at submissions[0], submissions[1].");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenTheMemberIsMissingAndTheQuarterIsRepeated_RejectsTheData()
+    {
+        // Arrange
+        var first = Submission(2026);
+        var second = Submission(2026);
+        var request = Data(first, second);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage ==
+            "Each scheme, member, year and quarter can be included once. "
+            + $"schemeOrgId {first.SchemeOrgId}, memberOrgId missing, "
+            + $"compliancePeriodYear 2026, compliancePeriodQuarter {PomSubmissionDocument.Quarter1} "
+            + "at submissions[0], submissions[1].");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenANullSubmissionSitsBetweenARepeatedMemberQuarter_SkipsTheNull()
+    {
+        // Arrange
+        var memberOrgId = ObjectId.GenerateNewId().ToString();
+        var first = Submission(2026, memberOrgId: memberOrgId, quarter: PomSubmissionDocument.Quarter2);
+        var second = Submission(2026, memberOrgId: memberOrgId, quarter: PomSubmissionDocument.Quarter2);
+        var request = Data(first, null!, second);
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Contains(result.Errors, error => error.ErrorMessage ==
+            "Each scheme, member, year and quarter can be included once. "
+            + $"schemeOrgId {first.SchemeOrgId}, memberOrgId {memberOrgId}, "
+            + $"compliancePeriodYear 2026, compliancePeriodQuarter {PomSubmissionDocument.Quarter2} "
+            + "at submissions[0], submissions[2].");
+    }
+
+    [Fact]
+    public async Task ValidateAsync_WhenMembersShareAQuarter_ReturnsValid()
+    {
+        // Arrange
+        // Two members can file the same quarter. One member can file another quarter of the same year.
+        var memberOrgId = ObjectId.GenerateNewId().ToString();
+        var otherMemberOrgId = ObjectId.GenerateNewId().ToString();
+        var request = Data(
+            Submission(2026, memberOrgId: memberOrgId),
+            Submission(2026, memberOrgId: otherMemberOrgId),
+            Submission(2026, memberOrgId: memberOrgId, quarter: PomSubmissionDocument.Quarter2));
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
     public async Task ValidateAsync_WhenTheWindowIsEmpty_RejectsTheComplianceYear()
     {
         // Arrange
@@ -294,12 +372,17 @@ public class CalculationDataValidatorTests
         }
     };
 
-    private static PomSubmissionDocument Submission(int year, string? schemeOrgId = null) => new()
+    private static PomSubmissionDocument Submission(
+        int year,
+        string? schemeOrgId = null,
+        string? memberOrgId = null,
+        string? quarter = null) => new()
     {
         Id = ObjectId.GenerateNewId().ToString(),
         SchemeOrgId = schemeOrgId ?? s_schemeOrgId,
+        MemberOrgId = memberOrgId ?? string.Empty,
         CompliancePeriodYear = year,
-        CompliancePeriodQuarter = PomSubmissionDocument.Quarter1,
+        CompliancePeriodQuarter = quarter ?? PomSubmissionDocument.Quarter1,
         TonnageEntries = [new PomSubmissionTonnage { Tonnes = "1.000" }]
     };
 
