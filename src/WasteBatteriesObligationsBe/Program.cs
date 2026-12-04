@@ -98,6 +98,7 @@ static void ConfigureMiddleware(WebApplication app)
     // as problem details. Check that /health, Swagger UI, and the JWT challenge still
     // return their own responses, because status-code pages only fill an empty body.
     app.UseHeaderPropagation();
+    app.UseSwaggerUi();
     app.UseAuthentication();
     app.UseAuthorization();
 }
