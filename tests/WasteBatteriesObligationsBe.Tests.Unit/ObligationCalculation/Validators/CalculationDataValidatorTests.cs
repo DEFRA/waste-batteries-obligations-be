@@ -324,7 +324,7 @@ public class CalculationDataValidatorTests
         var submission = Submission(2026) with
         {
             Id = " ",
-            SchemeOrgId = "not-an-id",
+            SchemeOrgId = " ",
             CompliancePeriodQuarter = " ",
             TonnageEntries = []
         };
@@ -335,7 +335,7 @@ public class CalculationDataValidatorTests
 
         // Assert
         Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SubmissionIdRequired, StringComparison.Ordinal));
-        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SchemeOrgIdObjectId, StringComparison.Ordinal));
+        Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.SchemeOrgIdRequired, StringComparison.Ordinal));
         Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.QuarterRequired, StringComparison.Ordinal));
         Assert.Contains(result.Errors, error => error.ErrorMessage.Contains(CalculationDataValidationMessages.TonnesRequired, StringComparison.Ordinal));
     }

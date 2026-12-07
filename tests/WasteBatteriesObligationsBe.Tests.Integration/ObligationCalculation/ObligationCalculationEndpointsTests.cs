@@ -29,7 +29,7 @@ public partial class ObligationCalculationEndpointsTests(ObligationCalculationAp
 
     private async Task<List<BsonDocument>> Stored(string schemeOrgId, CancellationToken cancellationToken)
     {
-        var filter = Builders<BsonDocument>.Filter.Eq("schemeOrgId", ObjectId.Parse(schemeOrgId));
+        var filter = Builders<BsonDocument>.Filter.Eq("schemeOrgId", schemeOrgId);
         return await fixture.Calculations
             .Find(filter)
             .Sort(Builders<BsonDocument>.Sort.Ascending("version"))

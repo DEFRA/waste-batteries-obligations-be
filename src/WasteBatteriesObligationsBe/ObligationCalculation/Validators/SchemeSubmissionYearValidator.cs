@@ -1,6 +1,5 @@
 using FluentValidation;
 using Microsoft.Extensions.Options;
-using MongoDB.Bson;
 using WasteBatteriesObligationsBe.Config;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.Utils.Time;
@@ -31,12 +30,6 @@ public sealed class SchemeSubmissionYearValidator : AbstractValidator<SchemeSubm
             .Must(value => !string.IsNullOrWhiteSpace(value))
             .OverridePropertyName("schemeOrgId")
             .WithMessage(ObligationCalculationValidationMessages.SchemeOrgIdRequired);
-
-        RuleFor(request => request.SchemeOrgId)
-            .Must(BeAnObjectId)
-            .When(request => !string.IsNullOrWhiteSpace(request.SchemeOrgId))
-            .OverridePropertyName("schemeOrgId")
-            .WithMessage(ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
 
         RuleFor(request => request.CompliancePeriodYear)
             .NotNull()
@@ -111,8 +104,6 @@ public sealed class SchemeSubmissionYearValidator : AbstractValidator<SchemeSubm
     private static IRuleBuilderOptions<T, string?> Required<T>(IRuleBuilder<T, string?> rule, string message) =>
         rule.Must(value => !string.IsNullOrWhiteSpace(value))
             .WithMessage(message);
-
-    private static bool BeAnObjectId(string? value) => ObjectId.TryParse(value, out _);
 
     private bool WindowStartsInRange(int submissionYear)
     {

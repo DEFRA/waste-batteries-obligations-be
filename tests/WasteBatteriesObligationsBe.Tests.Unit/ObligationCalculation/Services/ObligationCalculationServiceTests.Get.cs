@@ -73,10 +73,7 @@ public partial class ObligationCalculationServiceTests
 
         // Assert
         var exception = await Assert.ThrowsAsync<ValidationException>(Act);
-        Assert.Contains(
-            exception.Errors,
-            error => error.PropertyName == "schemeOrgId"
-                && error.ErrorMessage == ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
+        Assert.DoesNotContain(exception.Errors, error => error.PropertyName == "schemeOrgId");
         Assert.Contains(
             exception.Errors,
             error => error.PropertyName == "compliancePeriodYear"
@@ -134,7 +131,7 @@ public partial class ObligationCalculationServiceTests
         Assert.Empty(calculations);
         await repository.Received(1).FindAsync(
             Arg.Is<ObligationCalculationFilter>(filter =>
-                filter.SchemeOrgId == ListSchemeOrgId
+                filter.SchemeOrgId == ListSchemeOrgId.ToUpperInvariant()
                 && filter.CompliancePeriodYear == 2011),
             Arg.Any<CancellationToken>());
     }

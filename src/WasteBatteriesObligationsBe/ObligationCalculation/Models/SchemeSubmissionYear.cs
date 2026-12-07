@@ -1,4 +1,4 @@
-using WasteBatteriesObligationsBe.Utils.Mongo;
+using WasteBatteriesObligationsBe.Utils.Text;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Models;
 
@@ -15,7 +15,7 @@ public sealed record SchemeSubmissionYear
 
     public SchemeSubmissionYear Trimmed() => this with
     {
-        SchemeOrgId = ObjectIds.CanonicalOrOriginal(SchemeOrgId),
+        SchemeOrgId = StringValues.TrimToEmpty(SchemeOrgId),
         Trigger = Trigger?.Trimmed()
     };
 }

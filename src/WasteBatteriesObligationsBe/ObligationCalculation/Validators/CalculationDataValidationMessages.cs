@@ -38,8 +38,6 @@ public static class CalculationDataValidationMessages
 
     public const string SchemeOrgIdRequired = "schemeOrgId is required.";
 
-    public const string SchemeOrgIdObjectId = "schemeOrgId must be an ObjectId.";
-
     public const string QuarterRequired = "compliancePeriodQuarter is required.";
 
     public const string QuarterUnknown =

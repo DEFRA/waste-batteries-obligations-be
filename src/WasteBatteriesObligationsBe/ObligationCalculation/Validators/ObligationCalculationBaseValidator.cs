@@ -13,9 +13,7 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
         ClassLevelCascadeMode = CascadeMode.Continue;
         RuleLevelCascadeMode = CascadeMode.Stop;
 
-        Required(RuleFor(content => content.SchemeOrgId), ObligationCalculationValidationMessages.SchemeOrgIdRequired)
-            .Must(BeAnObjectId)
-            .WithMessage(ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
+        Required(RuleFor(content => content.SchemeOrgId), ObligationCalculationValidationMessages.SchemeOrgIdRequired);
 
         // TEMPORARY: schemeName may be blank. A calculation stores an empty name until
         // Manage Account can supply it. A name is still accepted when the caller has one.

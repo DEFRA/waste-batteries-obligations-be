@@ -118,8 +118,6 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
             .ForSubmission();
 
         Required(submission.RuleFor(item => item.SchemeOrgId), CalculationDataValidationMessages.SchemeOrgIdRequired)
-            .Must(BeAnObjectId)
-            .WithMessage(CalculationDataValidationMessages.SchemeOrgIdObjectId)
             .ForSubmission();
 
         Required(submission.RuleFor(item => item.CompliancePeriodQuarter), CalculationDataValidationMessages.QuarterRequired)
