@@ -248,19 +248,22 @@ public partial class ObligationCalculationServiceTests
     public async Task CalculateForSchemeAndSubmissionYearAsync_WhenTwoSubmissionsShareAQuarter_CountsTheQuarterOnce()
     {
         // Arrange
-        // 600 + 400 in Quarter 1 is 1,000 tonnes and one quarter, so the year scales by 4.
+        // Two members file Quarter 1. 600 + 400 is 1,000 tonnes and one quarter, so the year scales by 4.
         // 4,000 × 45% = 1,800.000
         var schemeOrgId = ObjectId.GenerateNewId().ToString();
-        var first = Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "600.000");
-        first = first with
+        var first = Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "600.000") with
         {
+            MemberOrgId = ObjectId.GenerateNewId().ToString(),
             TonnageEntries =
             [
                 new PomSubmissionTonnage { Tonnes = "600.000" },
                 new PomSubmissionTonnage { Tonnes = "400.000" }
             ]
         };
-        var second = Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "0.000");
+        var second = Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "0.000") with
+        {
+            MemberOrgId = ObjectId.GenerateNewId().ToString()
+        };
         var service = SubmissionYearService(ClientReturning([first, second]));
 
         // Act

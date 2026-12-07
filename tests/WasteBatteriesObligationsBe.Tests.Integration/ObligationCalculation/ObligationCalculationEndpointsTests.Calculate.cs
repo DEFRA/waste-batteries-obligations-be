@@ -12,11 +12,11 @@ namespace WasteBatteriesObligationsBe.Tests.Integration.ObligationCalculation;
 
 public partial class ObligationCalculationEndpointsTests
 {
-    private static readonly int[] Years2024To2026 = [2024, 2025, 2026];
+    private static readonly int[] s_years2024To2026 = [2024, 2025, 2026];
 
-    private static readonly int[] Years2022To2026 = [2022, 2023, 2024, 2025, 2026];
+    private static readonly int[] s_years2022To2026 = [2022, 2023, 2024, 2025, 2026];
 
-    private static readonly int[] Years2023To2026 = [2023, 2024, 2025, 2026];
+    private static readonly int[] s_years2023To2026 = [2023, 2024, 2025, 2026];
 
     private const string AmendedCurrentSchemeOrgId = "674a1b2c3d4e5f6789012471";
 
@@ -56,7 +56,7 @@ public partial class ObligationCalculationEndpointsTests
                 query.SchemeOrgId == AmendedCurrentSchemeOrgId
                 && query.ReturnCurrentOnly == true
                 && query.CompliancePeriodYears != null
-                && query.CompliancePeriodYears.SequenceEqual(Years2024To2026)),
+                && query.CompliancePeriodYears.SequenceEqual(s_years2024To2026)),
             Arg.Any<CancellationToken>());
     }
 
@@ -84,7 +84,7 @@ public partial class ObligationCalculationEndpointsTests
         await fixture.Submissions.Received(1).ListAsync(
             Arg.Is<PomSubmissionQuery>(query =>
                 query.CompliancePeriodYears != null
-                && query.CompliancePeriodYears.SequenceEqual(Years2022To2026)),
+                && query.CompliancePeriodYears.SequenceEqual(s_years2022To2026)),
             Arg.Any<CancellationToken>());
     }
 
@@ -122,7 +122,7 @@ public partial class ObligationCalculationEndpointsTests
                 query.SchemeOrgId == MissingYearsSchemeOrgId
                 && query.ReturnCurrentOnly == true
                 && query.CompliancePeriodYears != null
-                && query.CompliancePeriodYears.SequenceEqual(Years2023To2026)),
+                && query.CompliancePeriodYears.SequenceEqual(s_years2023To2026)),
             Arg.Any<CancellationToken>());
     }
 
@@ -164,7 +164,7 @@ public partial class ObligationCalculationEndpointsTests
             Arg.Is<PomSubmissionQuery>(query =>
                 query.SchemeOrgId == schemeOrgId
                 && query.CompliancePeriodYears != null
-                && query.CompliancePeriodYears.SequenceEqual(Years2022To2026)),
+                && query.CompliancePeriodYears.SequenceEqual(s_years2022To2026)),
             Arg.Any<CancellationToken>());
     }
 

@@ -47,6 +47,12 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
                 .When(data => data.Submissions is { Count: > 0 })
                 .WithMessage(data => ListItemValidation.SubmissionRepeated(data.Submissions));
 
+            // The same member, scheme, year and quarter twice would be counted twice.
+            RuleFor(data => data.Submissions)
+                .Must(MemberPeriodsAreUnique)
+                .When(data => data.Submissions is { Count: > 0 })
+                .WithMessage(data => ListItemValidation.SubmissionMemberPeriodRepeated(data.Submissions));
+
             RuleForEach(data => data.Submissions)
                 .Where(submission => submission is null)
                 .Must(_ => false)
@@ -196,6 +202,25 @@ public sealed class CalculationDataValidator : AbstractValidator<CalculationData
             }
 
             if (!seen.Add(submission.Id))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MemberPeriodsAreUnique(IReadOnlyList<PomSubmissionDocument> submissions)
+    {
+        var seen = new HashSet<MemberPeriod>();
+        foreach (var submission in submissions)
+        {
+            if (submission is null)
+            {
+                continue;
+            }
+
+            if (!seen.Add(MemberPeriod.From(submission)))
             {
                 return false;
             }

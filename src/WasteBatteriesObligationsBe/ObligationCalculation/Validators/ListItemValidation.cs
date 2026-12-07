@@ -102,6 +102,39 @@ internal static class ListItemValidation
         return $"{CalculationDataValidationMessages.SubmissionRepeated} {string.Join("; ", repeated)}.";
     }
 
+    public static string SubmissionMemberPeriodRepeated(IReadOnlyList<PomSubmissionDocument> submissions)
+    {
+        var indexesByPeriod = new Dictionary<MemberPeriod, List<int>>();
+        for (var index = 0; index < submissions.Count; index++)
+        {
+            var submission = submissions[index];
+            if (submission is null)
+            {
+                continue;
+            }
+
+            var period = MemberPeriod.From(submission);
+            if (!indexesByPeriod.TryGetValue(period, out var indexes))
+            {
+                indexes = [];
+                indexesByPeriod[period] = indexes;
+            }
+
+            indexes.Add(index);
+        }
+
+        var repeated = indexesByPeriod
+            .Where(pair => pair.Value.Count > 1)
+            .Select(pair =>
+                $"{Describe(pair.Key)} at {string.Join(", ", pair.Value.Select(index => $"submissions[{index}]"))}");
+
+        return $"{CalculationDataValidationMessages.SubmissionMemberPeriodRepeated} {string.Join("; ", repeated)}.";
+    }
+
+    private static string Describe(MemberPeriod period) =>
+        $"schemeOrgId {Shown(period.SchemeOrgId)}, memberOrgId {Shown(period.MemberOrgId)}, "
+        + $"compliancePeriodYear {period.Year}, compliancePeriodQuarter {Shown(period.Quarter)}";
+
     public static string PlacedOnMarket(ObligationCalculationBase calculation)
     {
         var expected = new List<int>(calculation.Parameters.WindowYearsInConfig);
@@ -173,4 +206,14 @@ internal static class ListItemValidation
     }
 
     private static string Shown(string? value) => string.IsNullOrWhiteSpace(value) ? "missing" : value;
+}
+
+// Scheme, member, year and quarter. A calculation can include that combination once.
+internal readonly record struct MemberPeriod(string SchemeOrgId, string MemberOrgId, int Year, string Quarter)
+{
+    public static MemberPeriod From(PomSubmissionDocument submission) => new(
+        submission.SchemeOrgId ?? string.Empty,
+        submission.MemberOrgId ?? string.Empty,
+        submission.CompliancePeriodYear,
+        submission.CompliancePeriodQuarter ?? string.Empty);
 }
