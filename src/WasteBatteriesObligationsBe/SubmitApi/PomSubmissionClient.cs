@@ -25,9 +25,10 @@ public sealed record PomSubmissionQuery
 }
 
 // A POM submission from the submissions API. The payload has more fields, and those are ignored.
-// The calculation uses the id, the scheme, the year, the quarter and the tonnes. Chemistry and the
-// member are not used: the figure is the scheme total, and a quarter counts once anything has been
-// submitted for it. The service trims this before it is validated.
+// The calculation uses the id, the scheme, the year, the quarter and the tonnes. Chemistry is not
+// used: the figure is the scheme total, and a quarter counts once anything has been submitted for
+// it. The member distinguishes a repeated filing of that quarter. The service trims this before
+// it is validated.
 public sealed record PomSubmissionDocument
 {
     public const string Quarter1 = "Quarter 1";

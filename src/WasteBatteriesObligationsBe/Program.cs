@@ -37,6 +37,14 @@ static WebApplication BuildApp(string[] args)
 static void ConfigureHost(WebApplicationBuilder builder)
 {
     HostingActivity.Listen();
+    // Optional machine-local settings, such as real Entra instead of the stub.
+    // launchSettings sets LOCAL_CONFIG. Tests do not, so they keep the stub.
+    var localConfig = Environment.GetEnvironmentVariable("LOCAL_CONFIG");
+    if (!string.IsNullOrWhiteSpace(localConfig))
+    {
+        builder.Configuration.AddJsonFile(localConfig, optional: true, reloadOnChange: true);
+    }
+
     builder.Host.UseSerilog(CdpLogging.Configuration);
 }
 
@@ -90,6 +98,7 @@ static void ConfigureMiddleware(WebApplication app)
     // as problem details. Check that /health, Swagger UI, and the JWT challenge still
     // return their own responses, because status-code pages only fill an empty body.
     app.UseHeaderPropagation();
+    app.UseSwaggerUi();
     app.UseAuthentication();
     app.UseAuthorization();
 }

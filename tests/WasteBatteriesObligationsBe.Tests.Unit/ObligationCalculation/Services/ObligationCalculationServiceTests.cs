@@ -41,7 +41,8 @@ public partial class ObligationCalculationServiceTests
                 new ObligationCalculationValidators(
                     new ObligationCalculationBaseValidator(),
                     calculationDataValidator ?? new CalculationDataValidator(options),
-                    new SchemeSubmissionYearValidator(options, clock)),
+                    new SchemeSubmissionYearValidator(options, clock),
+                    new ObligationCalculationFilterRequestValidator()),
                 options,
                 submissions ?? Substitute.For<IPomSubmissionClient>()),
             clock,

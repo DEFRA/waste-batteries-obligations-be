@@ -18,9 +18,15 @@ A calculation is one immutable version for a scheme and compliance year. It is s
 
 `ObligationCalculation` in configuration supplies the values copied onto each version. `TargetPercentage` is `45.00`, meaning 45%. `WindowYears` is 3, the compliance year and the two preceding years. `DenominatorRule` is `yearsWithData`.
 
+#### Read endpoint
+
+`GET /obligation-calculations` returns the stored calculations for one compliance year. `compliancePeriodYear` is required. `schemeOrgId` is optional. When the scheme is omitted, the response is every scheme for that year. The response is `200 OK` and the body is the calculations. It includes the current version and every earlier version. There is no filter to return only the current version, and the year is a single year rather than a list. A scheme and year with nothing stored is `200` with an empty array.
+
+The route is registered in production. It expects a Defra ID bearer token, like the other routes.
+
 #### Test endpoint
 
-`POST /obligation-calculations` calculates the obligations affected by one scheme and one submission year. Both are required query parameters: `schemeOrgId` and `compliancePeriodYear`. There is no body. The response is `200 OK` and the body is the calculations stored for this call. `sourceSubmissionIds` are stored and are not in that body.
+`POST /obligation-calculations` calculates the obligations affected by one scheme and one submission year. Both are required query parameters: `schemeOrgId` and `compliancePeriodYear`. There is no body. The response is `200 OK` and the body is the calculations stored for this call, including `sourceSubmissionIds` on each `placedOnMarketByYear` entry.
 
 The route is a test route. It is not registered when the `ENVIRONMENT` process variable is `prod`. It expects a Defra ID bearer token, like the other routes.
 
@@ -36,7 +42,7 @@ The compliance year is annualised: its tonnes × 4 ÷ its quarters. An earlier y
 
 Stored tonnes have 3 decimal places. A midpoint rounds away from zero, so `1.2345` is stored as `1.235`. The obligation uses the unrounded annualised figures, and the same rounding is applied to the stored obligation.
 
-Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
+Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The collection read uses `compliancePeriodYear`, `schemeOrgId`, `version`, `calculatedAtUtc` and `_id`, so a year returns every version. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
 
 
 ### Docker Compose
@@ -138,17 +144,15 @@ Run CDP-Deployments application:
 dotnet run --project src/WasteBatteriesObligationsBe --launch-profile Development
 ```
 
-The backend requires a Defra ID access token in the `Authorization: Bearer <token>`
-header for every endpoint except `/health`, `/openapi/v1.json`, and `/swagger`.
-The token is validated against the configured OIDC metadata and audience.
+The backend requires a bearer token in the `Authorization` header for every endpoint except `/health`, `/openapi/v1.json`, and `/swagger`. The token's issuer selects the validator.
 
-Outside Production, Swagger UI is available at `/swagger` and the OpenAPI
-document is available at `/openapi/v1.json`. Set `Swagger:Enabled` to `true`
-to turn the explorer on in Production.
+Defra ID uses `Jwt:MetadataAddress` and `Jwt:Audience`. Locally those are the Defra ID stub in `appsettings.Development.json`. Deployed environments set `Jwt__MetadataAddress` and `Jwt__Audience`.
 
-Local development uses the Defra ID stub values in `appsettings.Development.json`.
-Deployed environments must provide `Jwt__MetadataAddress` and `Jwt__Audience`
-configuration for the real Defra ID/API audience.
+Entra ID is optional. With `Entra:MetadataAddress` and `Entra:Audience` set, a route that calls `RequireAuthorization(AuthPolicies.Entra)` also accepts an Entra access token. That is `GET /obligation-calculations`. An Entra caller must have the `admin` app role (`Entra:RequiredRole`) and `scp` of `Obligations.Read`. An ID token has no `scp` and is refused. Every other route, including one added later and `POST /obligation-calculations`, stays Defra ID. Defra ID callers are not checked for that role or scope. The accepted audience is this app registration: the client id, `api://<client-id>`, or `api://<client-id>/Obligations.Read`. A Microsoft Graph token is a different audience and is rejected. Signing keys are fetched through the CDP proxy when `HTTP_PROXY` is set.
+
+Locally the Entra stub is `http://localhost:3210/entra` with audience `default`. The Development launch profile loads `appsettings.Development.local.json` when that file exists, which is how one machine points at real Entra instead of the stub. That file is gitignored.
+
+Outside Production, Swagger UI is available at `/swagger` and the OpenAPI document is available at `/openapi/v1.json`. Set `Swagger:Enabled` to `true` to turn the explorer on in Production.
 
 Calls to the submissions API use this service's own token, not the caller's Defra ID
 token. Set `SubmitApi__BaseUrl` to

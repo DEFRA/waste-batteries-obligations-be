@@ -25,9 +25,8 @@ public sealed record PlacedOnMarketYear
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsAnnualisedEstimate { get; init; }
 
-    // The POM submissions behind this year. Empty when the year is missing. Stored, and not returned on the API.
+    // The POM submissions behind this year. Empty when the year has no submission.
     [BsonRepresentation(BsonType.ObjectId)]
-    [JsonIgnore]
     public List<string> SourceSubmissionIds { get; init; } = [];
 
     public PlacedOnMarketYear Trimmed() => this with
