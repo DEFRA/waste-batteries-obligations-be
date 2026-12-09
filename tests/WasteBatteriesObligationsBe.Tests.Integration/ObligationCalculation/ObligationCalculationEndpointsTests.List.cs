@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using WasteBatteriesObligationsBe.ObligationCalculation.Endpoints;
 using WasteBatteriesObligationsBe.ObligationCalculation.Validators;
 using WasteBatteriesObligationsBe.SubmitApi;
-using WasteBatteriesObligationsBe.Tests.Integration.Utils;
+using WasteBatteriesObligationsBe.Tests.Common;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.ObligationCalculation;
 
@@ -96,7 +96,6 @@ public partial class ObligationCalculationEndpointsTests
         // Assert
         Assert.Equal(HttpStatusCode.OK, missingScheme.StatusCode);
         Assert.Equal(HttpStatusCode.OK, missingYear.StatusCode);
-        Assert.Equal("[]", missingSchemeJson);
         Assert.Equal(missingSchemeJson, missingYearJson);
         Snapshot.Match(Readable(JsonNode.Parse(missingSchemeJson)!));
     }
@@ -141,22 +140,6 @@ public partial class ObligationCalculationEndpointsTests
         Assert.Equal(HttpStatusCode.OK, scheme.StatusCode);
         Assert.Equal(schemeJson, sameSchemeJson);
         Assert.Equal(yearJson, blankSchemeJson);
-        var yearCalculations = JsonNode.Parse(yearJson)!.AsArray();
-        var schemeCalculations = JsonNode.Parse(schemeJson)!.AsArray();
-        Assert.Equal(3, yearCalculations.Count);
-        Assert.Equal(2, schemeCalculations.Count);
-        Assert.All(
-            yearCalculations,
-            calculation => Assert.Equal(ListYear, calculation!["compliancePeriodYear"]!.GetValue<int>()));
-        Assert.Contains(yearCalculations, calculation => calculation!["isCurrent"]!.GetValue<bool>());
-        Assert.Contains(yearCalculations, calculation => !calculation!["isCurrent"]!.GetValue<bool>());
-        Assert.Equal(
-            [ListSchemeOrgId, ListSchemeOrgId, OtherListSchemeOrgId],
-            yearCalculations.Select(calculation => calculation!["schemeOrgId"]!.GetValue<string>()).ToArray());
-        Assert.Equal([2, 1], schemeCalculations.Select(calculation => calculation!["version"]!.GetValue<int>()).ToArray());
-        Assert.All(
-            schemeCalculations,
-            calculation => Assert.Equal(ListSchemeOrgId, calculation!["schemeOrgId"]!.GetValue<string>()));
         Snapshot.Match(PinCalculations(yearJson), "year");
         Snapshot.Match(PinCalculations(schemeJson), "scheme");
     }

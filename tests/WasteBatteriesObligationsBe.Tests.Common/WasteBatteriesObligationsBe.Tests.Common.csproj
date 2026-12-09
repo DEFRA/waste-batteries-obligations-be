@@ -12,6 +12,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.assert" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\WasteBatteriesObligationsBe\WasteBatteriesObligationsBe.csproj" />
   </ItemGroup>
 </Project>

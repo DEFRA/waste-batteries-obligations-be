@@ -1,6 +1,8 @@
 using FluentValidation;
 using System.Diagnostics.CodeAnalysis;
 using WasteBatteriesObligationsBe.Config;
+using WasteBatteriesObligationsBe.Events.Consumer;
+using WasteBatteriesObligationsBe.ObligationCalculation.Events;
 using WasteBatteriesObligationsBe.ObligationCalculation.Mapping;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
@@ -38,6 +40,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ObligationCalculationValidators>();
         services.AddScoped<ObligationCalculationDependencies>();
         services.AddScoped<IObligationCalculationService, ObligationCalculationService>();
+        // This feature handles the submit service's POM events. The consumer loop is registered separately.
+        services.AddEventHandler<PomSubmissionEventHandler>();
         return services;
     }
 }

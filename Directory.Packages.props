@@ -28,6 +28,11 @@
       The upper bound keeps 4.x off the Updates tab.
     -->
     <PackageVersion Include="AWSSDK.SecurityToken" Version="[3.7.504.50,4.0.0)" />
+    <!--
+      4.x requires AWSSDK.Core 4. MongoDB.Driver.Authentication.AWS 3.14.1
+      only allows Core 3.x. The upper bound keeps 4.x off the Updates tab.
+    -->
+    <PackageVersion Include="AWSSDK.SQS" Version="[3.7.502.57,4.0.0)" />
     <PackageVersion Include="Elastic.CommonSchema.Serilog" Version="9.0.0" />
     <PackageVersion Include="Elastic.Serilog.Enrichers.Web" Version="9.0.0" />
     <PackageVersion Include="FluentValidation" Version="12.2.0" />
@@ -55,6 +60,7 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.v3.assert" Version="4.0.3" />
 
     <!--
       11.0.0 supports net11.0 only (NU1202 on net10.0). 10.0.15 is the newest 10.0 release.

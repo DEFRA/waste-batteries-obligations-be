@@ -1,0 +1,11 @@
+{
+  "eventId": "3f1a6c0e-4b2d-4e7a-9c11-8d5e2a7b6c40",
+  "eventType": "PomSubmissionCreated",
+  "schemaVersion": 1,
+  "subjectId": "scheme-1:2026",
+  "version": 1792573200000,
+  "partitionKey": "scheme-1",
+  "occurredAt": "2026-10-21T09:00:00Z",
+  "actorId": "actor-1",
+  "correlationId": "corr-1"
+}

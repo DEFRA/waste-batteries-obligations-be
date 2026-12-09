@@ -102,6 +102,91 @@ internal static partial class LoggerExtensions
         int compliancePeriodYear);
 
     [LoggerMessage(
+        EventId = 1000,
+        Level = LogLevel.Information,
+        Message = "{SectionName} event consumer is off")]
+    public static partial void EventConsumerOff(this ILogger logger, string sectionName);
+
+    [LoggerMessage(
+        EventId = 1001,
+        Level = LogLevel.Information,
+        Message = "{SectionName} event consumer is reading {QueueUrl}")]
+    public static partial void EventConsumerReading(this ILogger logger, string sectionName, string queueUrl);
+
+    [LoggerMessage(
+        EventId = 1002,
+        Level = LogLevel.Error,
+        Message = "{SectionName} event consumer receive failed")]
+    public static partial void EventConsumerReceiveFailed(this ILogger logger, Exception exception, string sectionName);
+
+    [LoggerMessage(
+        EventId = 1003,
+        Level = LogLevel.Information,
+        Message = "{SectionName} event consumer batch: processed {ProcessedCount}, skipped {SkippedCount}, failed {FailedCount}")]
+    public static partial void EventConsumerBatch(
+        this ILogger logger,
+        string sectionName,
+        int processedCount,
+        int skippedCount,
+        int failedCount);
+
+    [LoggerMessage(
+        EventId = 1004,
+        Level = LogLevel.Information,
+        Message = "Processed event {EventId} of type {EventType} correlation {CorrelationId}")]
+    public static partial void EventProcessed(
+        this ILogger logger,
+        string eventId,
+        string eventType,
+        string correlationId);
+
+    [LoggerMessage(
+        EventId = 1005,
+        Level = LogLevel.Information,
+        Message = "Skipped event {EventId} of type {EventType} correlation {CorrelationId}: {Reason}")]
+    public static partial void EventSkipped(
+        this ILogger logger,
+        string eventId,
+        string eventType,
+        string correlationId,
+        string reason);
+
+    [LoggerMessage(
+        EventId = 1006,
+        Level = LogLevel.Error,
+        Message = "Failed event {EventId} of type {EventType} on receive {ReceiveCount} correlation {CorrelationId}")]
+    public static partial void EventFailed(
+        this ILogger logger,
+        Exception exception,
+        string eventId,
+        string eventType,
+        int receiveCount,
+        string correlationId);
+
+    [LoggerMessage(
+        EventId = 1007,
+        Level = LogLevel.Error,
+        Message = "Failed event message {MessageId} on receive {ReceiveCount}: {Reason}")]
+    public static partial void EventMessageRejected(
+        this ILogger logger,
+        string messageId,
+        int receiveCount,
+        string reason);
+
+    [LoggerMessage(
+        EventId = 1008,
+        Level = LogLevel.Information,
+        Message = "Read event {EventId} of type {EventType} for subject {SubjectId} scheme {SchemeOrgId} compliance year {CompliancePeriodYear} correlation {CorrelationId}")]
+    public static partial void ReadPomSubmissionEvent(
+        this ILogger logger,
+        string eventId,
+        string eventType,
+        string subjectId,
+        string schemeOrgId,
+        int? compliancePeriodYear,
+        string correlationId);
+
+    [LoggerMessage(
         EventId = 2000,
         Level = LogLevel.Information,
         Message = "Searching for {Name}, found {Found}")]

@@ -5,6 +5,7 @@ API for indicative battery compliance scheme obligations, built on the core deli
 The target data model is the Obligation Calculation page in the [waste-batteries-docs](https://github.com/DEFRA/waste-batteries-docs/blob/main/technology/data-architecture/obligation-calculation/README.md) repository. This page describes what this service implements.
 
 * [Obligation calculations](#obligation-calculations)
+* [Submission events](#submission-events)
 * [Install MongoDB](#install-mongodb)
 * [Inspect MongoDB](#inspect-mongodb)
 * [Testing](#testing)
@@ -43,6 +44,78 @@ The compliance year is annualised: its tonnes × 4 ÷ its quarters. An earlier y
 Stored tonnes have 3 decimal places. A midpoint rounds away from zero, so `1.2345` is stored as `1.235`. The obligation uses the unrounded annualised figures, and the same rounding is applied to the stored obligation.
 
 Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The collection read uses `compliancePeriodYear`, `schemeOrgId`, `version`, `calculatedAtUtc` and `_id`, so a year returns every version. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
+
+
+### Submission events
+
+The service reads submission events from its own SQS queue. The submit service publishes them to the SNS topic `waste_batteries_submit_pom_submission_events`. The queue `waste_batteries_obligations_pom_submission_evts_queue` is subscribed to that topic. CDP creates the dead-letter queue `waste_batteries_obligations_pom_submission_evts_queue-deadletter` with every queue.
+
+The body is the submit service's envelope. `eventId` and `eventType` are required. A field the submit service adds later is ignored. This service handles `PomSubmissionCreated`, `PomSubmissionAmended` and `PomSubmissionSaved`. Handling logs the event id, type, subject, scheme, compliance year and correlation id. The calculation an event will trigger is a later change. It will read the scheme's current submissions for that scheme and year, so a second delivery of the same event is handled again and logged again. Any other event type is acknowledged and dropped.
+
+A handler that throws is not acknowledged. SQS shows the message again after the visibility timeout (60 seconds) and delivers it again. After 3 receives the queue's redrive policy moves it to the dead-letter queue. A body that is not an envelope is left on the queue in the same way. Messages around a failing one are still received. Each receive that takes at least one message logs how many were processed, skipped and failed.
+
+#### Dead-letter alerts
+
+CDP raises an alert when a dead-letter queue is not empty, for a service that has the platform's default alerting on and at least one queue. The alert group is `waste-batteries-obligations-be sqs-sns`. The notification goes to the team's Slack alerts channel. The queue named in the alert is `waste_batteries_obligations_pom_submission_evts_queue-deadletter`. Metrics for every queue on this service are on the Grafana dashboard `waste-batteries-obligations-be (SQS)`.
+
+After the cause has been fixed, redrive the dead-letter queue from the CDP terminal in that environment. This is the dev queue:
+
+```shell
+aws sqs start-message-move-task --source-arn arn:aws:sqs:eu-west-2:332499610595:waste_batteries_obligations_pom_submission_evts_queue-deadletter --region eu-west-2
+```
+
+The account in the ARN is the account for that environment. `aws sqs list-message-move-tasks` with the same source ARN reports when the redrive has finished.
+
+#### Local queue
+
+`compose/floci/start.d/10-setup-resources.sh` creates the topic, the queue, the dead-letter queue and the subscription. Raw message delivery is on. The floci image has `sh`, not bash. The shared batteries stack creates the same resources from `batteries-journey-tests` `docker/scripts/floci/30-pom-submission-events.sh`. Only one floci can publish port 4566. Use the one that is already running, or stop it and start floci from this repo:
+
+```bash
+docker compose up -d --wait floci
+```
+
+```bash
+docker compose up -d --wait mongodb
+dotnet run --project src/WasteBatteriesObligationsBe --launch-profile Development
+```
+
+The Development profile sets the floci credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are `test`). `PomSubmissionEventConsumer:QueueUrl` is the local queue and `ServiceUrl` is `http://localhost:4566`. The consumer long-polls for 20 seconds (`EventConsumerDefault:WaitTimeSeconds`).
+
+Run the submit service from its repo with its Development profile while this floci is the one on port 4566. It publishes to the same topic. A saved submission is logged here on the next poll. The log line starts with `Read event`.
+
+Set `PomSubmissionEventConsumer:Enabled` to false to leave messages on the queue.
+
+In Compose the API uses `http://floci:4566` for the same queue. The API container listens on <http://localhost:8085>.
+
+Count the messages waiting. Run this from the directory of the Compose file that started floci:
+
+```bash
+docker compose exec floci aws sqs get-queue-attributes --queue-url http://localhost:4566/000000000000/waste_batteries_obligations_pom_submission_evts_queue --attribute-names ApproximateNumberOfMessages
+```
+
+Read one envelope and leave it on the queue:
+
+```bash
+docker compose exec floci aws --no-cli-pager sqs receive-message --queue-url http://localhost:4566/000000000000/waste_batteries_obligations_pom_submission_evts_queue --visibility-timeout 0 --message-attribute-names All
+```
+
+`--visibility-timeout 0` puts the message straight back. The consumer's own receive hides a message for the visibility timeout and deletes it after it has been handled or skipped. A receive from this command can take a message the consumer would otherwise see, and the consumer can take it first.
+
+The dead-letter queue:
+
+```bash
+docker compose exec floci aws --no-cli-pager sqs receive-message --queue-url http://localhost:4566/000000000000/waste_batteries_obligations_pom_submission_evts_queue-deadletter --visibility-timeout 0 --message-attribute-names All
+```
+
+#### Configuration
+
+`EventConsumerDefault` holds the timings shared by every consumer: `WaitTimeSeconds`, `MaxMessages`, `VisibilityTimeoutSeconds` and `ReceiveErrorDelaySeconds`. A consumer section can set the same value again to replace it.
+
+The consumer loop and the queue client are shared. A feature supplies a handler and a configuration section. This queue belongs to obligation calculation. `PomSubmissionEventConsumer` is its section: `Enabled`, `QueueUrl` and `ServiceUrl`. The event types are not configuration. They are `PomSubmissionEventTypes`. Another event family adds its own handler and its own section.
+
+`QueueUrl` in CDP is `https://sqs.eu-west-2.amazonaws.com/<account>/waste_batteries_obligations_pom_submission_evts_queue`. `cdp-app-config` sets `PomSubmissionEventConsumer__QueueUrl`. Leave `ServiceUrl` empty so the SDK uses the task role in eu-west-2. The consumer is on in dev, test, perf-test, ext-test and prod, the same environments as the submit topic. It stays off in infra-dev and management, where that topic is not configured: set `PomSubmissionEventConsumer__Enabled` to false there, because an enabled consumer with the placeholder queue URL stops the process at startup.
+
+The API does not start when the consumer is on and `PomSubmissionEventConsumer:QueueUrl` is not an absolute http or https URL for `waste_batteries_obligations_pom_submission_evts_queue`, or when `ServiceUrl` is set and is not an absolute http or https URL.
 
 
 ### Docker Compose
@@ -124,7 +197,7 @@ dotnet test
 
 `WasteBatteriesObligationsBe.Tests.Common` holds the shared clock and capturing logger used by both suites.
 
-`WasteBatteriesObligationsBe.Tests.Unit` covers validators, configuration gating, handlers, and the obligation calculation service without hosting the API.
+`WasteBatteriesObligationsBe.Tests.Unit` covers validators, configuration gating, handlers, the event consumer, and the obligation calculation service without hosting the API.
 
 `WasteBatteriesObligationsBe.Tests.Integration` hosts the API in process with `WebApplicationFactory`. Example endpoint tests substitute repositories with NSubstitute and do not start MongoDB. Obligation calculation tests start MongoDB with Testcontainers, so Docker must be running. They check versions, decimal tonnes, indexes, and stored-document snapshots, including a missing year and a current year with no submissions.
 

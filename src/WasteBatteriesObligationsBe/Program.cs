@@ -2,9 +2,11 @@ using Serilog;
 using System.Diagnostics.CodeAnalysis;
 using WasteBatteriesObligationsBe.Authentication;
 using WasteBatteriesObligationsBe.Endpoints;
+using WasteBatteriesObligationsBe.Events.Consumer;
 using WasteBatteriesObligationsBe.Example;
 using WasteBatteriesObligationsBe.ExampleData;
 using WasteBatteriesObligationsBe.ObligationCalculation;
+using WasteBatteriesObligationsBe.ObligationCalculation.Events;
 using WasteBatteriesObligationsBe.OpenApi;
 using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils;
@@ -81,6 +83,8 @@ static void ConfigureServices(WebApplicationBuilder builder)
     services.AddExampleDataServices();
     services.AddObligationCalculationServices(configuration);
     services.AddSubmitApi(configuration, builder.Environment);
+    // Another event family adds its own section and its own handler.
+    services.AddEventConsumer(configuration, PomSubmissionEventConsumer.SectionName, PomSubmissionEventConsumer.QueueName);
 }
 
 [ExcludeFromCodeCoverage]
