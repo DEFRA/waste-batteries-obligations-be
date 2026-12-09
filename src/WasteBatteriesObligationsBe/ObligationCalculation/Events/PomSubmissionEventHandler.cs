@@ -5,7 +5,8 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Events;
 
 // Obligation calculation's handler for the submit service's POM events.
 // It logs the event. A later change calculates from the scheme's current submissions for this
-// scheme and year. A second delivery is handled again, so that calculation sees the latest data.
+// scheme and year and stores the next version. A second delivery is handled again. The same
+// submissions produce the same figure. Stopping that duplicate version comes later.
 internal sealed class PomSubmissionEventHandler(ILogger<PomSubmissionEventHandler> logger) : IEventHandler
 {
     public IReadOnlyCollection<string> EventTypes => PomSubmissionEventTypes.All;
