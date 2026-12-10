@@ -3,7 +3,7 @@ using MongoDB.Driver;
 namespace WasteBatteriesObligationsBe.Utils.Mongo;
 
 // The session for one transaction. It is valid only until ExecuteAsync returns.
-// The previous version is cleared and the new version is inserted on this session, so they commit or roll back together.
+// Writes that must commit or roll back together take Session.
 public interface IMongoTransaction
 {
     IClientSessionHandle Session { get; }

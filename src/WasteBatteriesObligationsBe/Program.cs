@@ -10,6 +10,7 @@ using WasteBatteriesObligationsBe.ObligationCalculation.Events;
 using WasteBatteriesObligationsBe.OpenApi;
 using WasteBatteriesObligationsBe.SubmitApi;
 using WasteBatteriesObligationsBe.Utils;
+using WasteBatteriesObligationsBe.Utils.Correlation;
 using WasteBatteriesObligationsBe.Utils.Health;
 using WasteBatteriesObligationsBe.Utils.Http;
 using WasteBatteriesObligationsBe.Utils.Logging;
@@ -39,8 +40,8 @@ static WebApplication BuildApp(string[] args)
 static void ConfigureHost(WebApplicationBuilder builder)
 {
     HostingActivity.Listen();
-    // Optional machine-local settings, such as real Entra instead of the stub.
-    // launchSettings sets LOCAL_CONFIG. Tests do not, so they keep the stub.
+    // Optional machine-local settings. launchSettings sets LOCAL_CONFIG. Tests do not, so they
+    // keep the committed Development settings.
     var localConfig = Environment.GetEnvironmentVariable("LOCAL_CONFIG");
     if (!string.IsNullOrWhiteSpace(localConfig))
     {
@@ -70,6 +71,7 @@ static void ConfigureServices(WebApplicationBuilder builder)
     });
     services.AddValidation();
     services.AddHttpContextAccessor();
+    services.AddCorrelationId();
 
     services.AddAuthenticationAuthorization(configuration);
     services.AddHeaderPropagationFromConfiguration(configuration);
@@ -90,6 +92,9 @@ static void ConfigureServices(WebApplicationBuilder builder)
 [ExcludeFromCodeCoverage]
 static void ConfigureMiddleware(WebApplication app)
 {
+    // Before request logging and header propagation. A missing trace header is filled in once,
+    // then logs and outgoing calls share that id.
+    app.UseCorrelationId();
     // Outside the exception handler, so the request log has the status the handler wrote.
     // Inside it, every handled exception (including a validation 400) is logged as an error 500.
     app.UseSerilogRequestLogging();
