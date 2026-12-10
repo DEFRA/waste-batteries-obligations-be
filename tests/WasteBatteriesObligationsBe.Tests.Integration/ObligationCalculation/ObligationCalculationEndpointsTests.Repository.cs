@@ -21,6 +21,7 @@ public partial class ObligationCalculationEndpointsTests
 
         // Assert
         var ordered = indexes.OrderBy(index => index["name"].AsString, StringComparer.Ordinal).ToList();
+        Assert.NotEmpty(ordered);
         Snapshot.Match(new BsonArray(ordered).ToJson(CanonicalJson));
     }
 
