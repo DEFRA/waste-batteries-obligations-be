@@ -120,6 +120,27 @@ public class PomSubmissionEventHandlerTests
             .CalculateForSchemeAndSubmissionYearAsync(Arg.Any<SchemeSubmissionYear>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task HandleAsync_WhenTheCallerCancels_RethrowsWithoutLoggingAFailure()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var logger = new CapturingLogger<PomSubmissionEventHandler>();
+        var calculations = Substitute.For<IObligationCalculationService>();
+        var (handler, _) = Handler(logger, calculations);
+        var cancelled = new OperationCanceledException(cancellation.Token);
+        calculations
+            .CalculateForSchemeAndSubmissionYearAsync(Arg.Any<SchemeSubmissionYear>(), Arg.Any<CancellationToken>())
+            .Returns<Task<IReadOnlyList<ObligationCalculationModel>>>(_ => throw cancelled);
+        var body = Envelope();
+
+        var exception = await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            handler.HandleAsync(EventEnvelopeReader.Read(body).Envelope!, body, cancellation.Token));
+
+        Assert.Same(cancelled, exception);
+        Assert.DoesNotContain(logger.Entries, entry => entry.Level == LogLevel.Error);
+    }
+
     private static (PomSubmissionEventHandler Handler, HeaderPropagationValues Headers) Handler(
         CapturingLogger<PomSubmissionEventHandler> logger,
         IObligationCalculationService calculations)
