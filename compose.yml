@@ -90,6 +90,8 @@ services:
       Mongo__DatabaseUri: mongodb://mongodb:27017/?directConnection=true
       # The submissions API is not in this compose file. The URL only has to be absolute so the process can start.
       SubmitApi__BaseUrl: http://host.docker.internal:3001
+      PomSubmissionEventConsumer__QueueUrl: http://floci:4566/000000000000/waste_batteries_obligations_pom_submission_evts_queue
+      PomSubmissionEventConsumer__ServiceUrl: http://floci:4566
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     networks:

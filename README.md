@@ -5,6 +5,7 @@ API for indicative battery compliance scheme obligations, built on the core deli
 The target data model is the Obligation Calculation page in the [waste-batteries-docs](https://github.com/DEFRA/waste-batteries-docs/blob/main/technology/data-architecture/obligation-calculation/README.md) repository. This page describes what this service implements.
 
 * [Obligation calculations](#obligation-calculations)
+* [Submission events](#submission-events)
 * [Install MongoDB](#install-mongodb)
 * [Inspect MongoDB](#inspect-mongodb)
 * [Testing](#testing)
@@ -43,6 +44,25 @@ The compliance year is annualised: its tonnes × 4 ÷ its quarters. An earlier y
 Stored tonnes have 3 decimal places. A midpoint rounds away from zero, so `1.2345` is stored as `1.235`. The obligation uses the unrounded annualised figures, and the same rounding is applied to the stored obligation.
 
 Two unique indexes cover a calculation. One is `schemeOrgId`, `compliancePeriodYear` and `version`. The other is `schemeOrgId` and `compliancePeriodYear`, partial on `isCurrent: true`, so one current version can use that key. The collection read uses `compliancePeriodYear`, `schemeOrgId`, `version`, `calculatedAtUtc` and `_id`, so a year returns every version. The other indexes are `compliancePeriodYear` where `isCurrent` is true, and a sparse index on `supersedesCalculationId`.
+
+
+### Submission events
+
+The service reads submission events from `waste_batteries_obligations_pom_submission_evts_queue`, subscribed to the submit topic `waste_batteries_submit_pom_submission_events`. CDP creates `waste_batteries_obligations_pom_submission_evts_queue-deadletter` with the queue.
+
+The body is the submit envelope. `eventId` and `eventType` are required. This service handles `PomSubmissionCreated`, `PomSubmissionAmended` and `PomSubmissionSaved` by logging the event. The calculation comes later and will read the scheme's current submissions, so a second delivery is handled again. Any other event type is acknowledged and dropped. A throw, or a body that is not an envelope, stays on the queue. SQS shows it again after 60 seconds and moves it to the dead-letter queue after 3 receives.
+
+CDP's dashboard for a service with a queue is `waste-batteries-obligations-be (SQS)`. The default dead-letter alert group is `waste-batteries-obligations-be sqs-sns`, and it fires after a dead-letter queue has had messages for 5 minutes. CDP creates that alert only when the service already has default alerting on. This repo does not configure it, and the group has not been confirmed in Grafana. Slack is not set up. The team creates the public alert channels and asks `#cdp-support` to route them.
+
+Redrive from the CDP terminal once the cause is fixed. This is the dev queue. Use that environment's account in the ARN:
+
+```shell
+aws sqs start-message-move-task --source-arn arn:aws:sqs:eu-west-2:332499610595:waste_batteries_obligations_pom_submission_evts_queue-deadletter --region eu-west-2
+```
+
+Locally, `compose/floci/start.d/10-setup-resources.sh` creates the topic, both queues and the subscription. Start floci and MongoDB, then the Development profile. Only one floci can use port 4566. The profile sets the floci credentials to `test` and points `PomSubmissionEventConsumer` at `http://localhost:4566`. Run the submit service against the same floci. A saved submission is logged here. The line starts with `Read event`. Set `PomSubmissionEventConsumer:Enabled` to false to leave messages on the queue. The submit service README has the commands that count and read the local queue.
+
+`EventConsumerDefault` is the shared timings: wait 20 seconds, up to 10 messages, visibility 60 seconds, and a 5 second pause after a receive error. `PomSubmissionEventConsumer` is this consumer: `Enabled`, `QueueUrl` and `ServiceUrl`. In CDP, `cdp-app-config` sets the queue URL. Leave `ServiceUrl` empty so the task role is used. The consumer is on in dev, test, perf-test, ext-test and prod, and off in infra-dev and management. An enabled consumer whose queue URL is not an absolute http or https URL for this queue stops the process at startup.
 
 
 ### Docker Compose
@@ -124,7 +144,7 @@ dotnet test
 
 `WasteBatteriesObligationsBe.Tests.Common` holds the shared clock and capturing logger used by both suites.
 
-`WasteBatteriesObligationsBe.Tests.Unit` covers validators, configuration gating, handlers, and the obligation calculation service without hosting the API.
+`WasteBatteriesObligationsBe.Tests.Unit` covers validators, configuration gating, handlers, the event consumer, and the obligation calculation service without hosting the API.
 
 `WasteBatteriesObligationsBe.Tests.Integration` hosts the API in process with `WebApplicationFactory`. Example endpoint tests substitute repositories with NSubstitute and do not start MongoDB. Obligation calculation tests start MongoDB with Testcontainers, so Docker must be running. They check versions, decimal tonnes, indexes, and stored-document snapshots, including a missing year and a current year with no submissions.
 

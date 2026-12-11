@@ -1,11 +1,11 @@
 using System.Runtime.CompilerServices;
 
-namespace WasteBatteriesObligationsBe.Tests.Integration.Utils;
+namespace WasteBatteriesObligationsBe.Tests.Common;
 
-// Compares a response or stored document with Data/Snapshots/{File}.{Method}.verified.txt.
+// Compares a response, stored document or event with Data/Snapshots/{File}.{Method}.verified.txt.
 // The file part is the name after the last dot, so partial-class names stay short enough for Windows.
-// A mismatch writes the same name with a .received.txt suffix.
-internal static class Snapshot
+// The directory is the test project that contains the calling test. A mismatch writes .received.txt.
+public static class Snapshot
 {
     // One file per test method. Pass name for a second snapshot in the same method:
     // Data/Snapshots/{File}.{Method}.{name}.verified.txt

@@ -1,7 +1,7 @@
 namespace WasteBatteriesObligationsBe.Utils.Text;
 
-// Text is trimmed once, before validation. A required string is never null.
-// An optional string uses null for every blank.
+// Posted text is trimmed once, before validation. The two results stay separate:
+// a required string is never null, and an optional string uses null for every blank.
 public static class StringValues
 {
     public static string TrimToEmpty(string? value) =>

@@ -14,6 +14,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using WasteBatteriesObligationsBe.Authentication;
+using WasteBatteriesObligationsBe.ObligationCalculation.Events;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
 using WasteBatteriesObligationsBe.ObligationCalculation.Services;
@@ -47,7 +48,8 @@ public sealed class BearerAuthenticationTests : IDisposable
                     ["Entra:MetadataAddress"] = $"{EntraIssuer}/.well-known/openid-configuration",
                     ["Entra:Audience"] = EntraClientId,
                     ["Entra:RequiredRole"] = "admin",
-                    ["Entra:RequireHttpsMetadata"] = "true"
+                    ["Entra:RequireHttpsMetadata"] = "true",
+                    [$"{PomSubmissionEventConsumer.SectionName}:Enabled"] = "false"
                 });
             });
             builder.ConfigureServices(services =>
@@ -329,7 +331,8 @@ public sealed class BearerAuthenticationTests : IDisposable
                     ["Entra:MetadataAddress"] = $"{EntraIssuer}/.well-known/openid-configuration",
                     ["Entra:Audience"] = EntraClientId,
                     ["Entra:RequiredRole"] = "admin",
-                    ["Entra:RequireHttpsMetadata"] = "true"
+                    ["Entra:RequireHttpsMetadata"] = "true",
+                    [$"{PomSubmissionEventConsumer.SectionName}:Enabled"] = "false"
                 });
             });
             builder.ConfigureTestServices(services =>

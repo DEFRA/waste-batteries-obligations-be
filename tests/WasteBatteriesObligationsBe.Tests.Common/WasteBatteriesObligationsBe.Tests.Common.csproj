@@ -12,6 +12,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      Build assets mark this project as an xUnit test project and require an executable.
+      Assert arrives with xunit.v3, at the same version, so there is no second pin.
+    -->
+    <PackageReference Include="xunit.v3">
+      <ExcludeAssets>build;buildTransitive</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\WasteBatteriesObligationsBe\WasteBatteriesObligationsBe.csproj" />
   </ItemGroup>
 </Project>

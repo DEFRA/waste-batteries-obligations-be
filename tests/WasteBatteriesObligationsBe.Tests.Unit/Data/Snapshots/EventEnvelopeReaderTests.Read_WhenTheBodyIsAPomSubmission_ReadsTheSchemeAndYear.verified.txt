@@ -1,0 +1,13 @@
+{
+  "schemeOrgId": "scheme-1",
+  "compliancePeriodYear": 2026,
+  "eventId": "event-1",
+  "eventType": "PomSubmissionCreated",
+  "schemaVersion": null,
+  "subjectId": "scheme-1:2026",
+  "version": 1792573200000,
+  "partitionKey": "scheme-1",
+  "occurredAt": "2026-10-21T09:00:00Z",
+  "actorId": "actor-1",
+  "correlationId": "corr-1"
+}

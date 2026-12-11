@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using WasteBatteriesObligationsBe.ObligationCalculation.Events;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.Utils;
 
@@ -24,7 +25,9 @@ public static class TestAuthentication
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Jwt:MetadataAddress"] = "https://idp.test/.well-known/openid-configuration",
-                ["Jwt:Audience"] = "test-audience"
+                ["Jwt:Audience"] = "test-audience",
+                // Development turns the consumer on. These hosts do not run floci.
+                [$"{PomSubmissionEventConsumer.SectionName}:Enabled"] = "false"
             });
         });
 

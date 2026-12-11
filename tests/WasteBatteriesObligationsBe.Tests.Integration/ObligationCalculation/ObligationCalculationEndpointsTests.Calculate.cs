@@ -6,7 +6,7 @@ using System.Net;
 using System.Text.Json;
 using WasteBatteriesObligationsBe.ObligationCalculation.Endpoints;
 using WasteBatteriesObligationsBe.SubmitApi;
-using WasteBatteriesObligationsBe.Tests.Integration.Utils;
+using WasteBatteriesObligationsBe.Tests.Common;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.ObligationCalculation;
 
@@ -148,7 +148,6 @@ public partial class ObligationCalculationEndpointsTests
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal([2024, 2025], stored.Select(document => document["compliancePeriodYear"].AsInt32).Order().ToArray());
         Snapshot.Match(
             ResponseJson(json, PinnedFirstCalculationId, PinnedSecondCalculationId),
             "response");

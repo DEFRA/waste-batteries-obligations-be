@@ -13,6 +13,7 @@ using Microsoft.Extensions.Primitives;
 using System.IO.Compression;
 using System.Net.Http.Headers;
 using WasteBatteriesObligationsBe.Config;
+using WasteBatteriesObligationsBe.ObligationCalculation.Events;
 using WasteBatteriesObligationsBe.SubmitApi;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.SubmitApi;
@@ -34,7 +35,8 @@ public class PomSubmissionListGzipTests
             {
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
-                    ["SubmitApi:BaseUrl"] = submit.Url
+                    ["SubmitApi:BaseUrl"] = submit.Url,
+                    [$"{PomSubmissionEventConsumer.SectionName}:Enabled"] = "false"
                 });
             });
         });

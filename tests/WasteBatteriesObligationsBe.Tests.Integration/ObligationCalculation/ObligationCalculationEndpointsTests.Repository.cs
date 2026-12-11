@@ -3,7 +3,7 @@ using MongoDB.Bson;
 using MongoDB.Driver;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models;
 using WasteBatteriesObligationsBe.ObligationCalculation.Repositories;
-using WasteBatteriesObligationsBe.Tests.Integration.Utils;
+using WasteBatteriesObligationsBe.Tests.Common;
 using WasteBatteriesObligationsBe.Utils.Mongo;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.ObligationCalculation;
@@ -21,6 +21,7 @@ public partial class ObligationCalculationEndpointsTests
 
         // Assert
         var ordered = indexes.OrderBy(index => index["name"].AsString, StringComparer.Ordinal).ToList();
+        Assert.NotEmpty(ordered);
         Snapshot.Match(new BsonArray(ordered).ToJson(CanonicalJson));
     }
 

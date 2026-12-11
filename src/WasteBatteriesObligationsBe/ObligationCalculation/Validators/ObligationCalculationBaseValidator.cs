@@ -48,6 +48,13 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
                 .ForPlacedYear();
 
             RuleForEach(content => content.PlacedOnMarketByYear)
+                .Where(year => year is not null)
+                .Must(AnnualisedFlagMatches)
+                .When(content => CalendarYear.Contains(content.CompliancePeriodYear))
+                .WithMessage(ObligationCalculationValidationMessages.AnnualisedEstimateMismatch)
+                .ForPlacedYear();
+
+            RuleForEach(content => content.PlacedOnMarketByYear)
                 .Where(year => year is null)
                 .Must(_ => false)
                 .WithMessage(ObligationCalculationValidationMessages.PlacedOnMarketYearRequired)
@@ -152,13 +159,6 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
             .ForPlacedYear();
 
         year.RuleFor(item => item)
-            .Must(AnnualisedFlagMatches)
-            .When(item => TonnesMatch(item.Tonnes) && TonnesMatch(item.AnnualisedTonnes))
-            .WithName("IsAnnualisedEstimate")
-            .WithMessage(ObligationCalculationValidationMessages.AnnualisedEstimateMismatch)
-            .ForPlacedYear();
-
-        year.RuleFor(item => item)
             .Must(MissingYearIsBlank)
             .When(item => item.QuartersOfData == 0 && TonnesMatch(item.Tonnes) && TonnesMatch(item.AnnualisedTonnes))
             .WithName("PlacedOnMarketByYear")
@@ -230,8 +230,18 @@ public sealed class ObligationCalculationBaseValidator : AbstractValidator<Oblig
         && !year.IsAnnualisedEstimate
         && year.SourceSubmissionIds is { Count: 0 };
 
-    private static bool AnnualisedFlagMatches(PlacedOnMarketYear year) =>
-        year.IsAnnualisedEstimate != string.Equals(year.Tonnes, year.AnnualisedTonnes, StringComparison.Ordinal);
+    // Fewer than 4 quarters on the compliance year is an estimate, even when both figures are 0.
+    // An earlier year is not scaled, so its flag stays false however many quarters it has.
+    private static bool AnnualisedFlagMatches(ObligationCalculationBase calculation, PlacedOnMarketYear year)
+    {
+        if (!TonnesMatch(year.Tonnes) || !TonnesMatch(year.AnnualisedTonnes))
+        {
+            return true;
+        }
+
+        var estimate = year.Year == calculation.CompliancePeriodYear && year.QuartersOfData is > 0 and < 4;
+        return year.IsAnnualisedEstimate == estimate;
+    }
 
     private static bool TonnesMatch(string? value) =>
         ObligationCalculationPatterns.TonnesPattern().IsMatch(value ?? string.Empty);

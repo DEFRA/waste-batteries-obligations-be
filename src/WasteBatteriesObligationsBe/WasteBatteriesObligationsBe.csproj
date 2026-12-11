@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <PackageReference Include="AWSSDK.SecurityToken" />
+    <PackageReference Include="AWSSDK.SQS" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Elastic.CommonSchema.Serilog" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

@@ -127,7 +127,9 @@ public partial class ObligationCalculationService
             Tonnes = storedTonnes,
             QuartersOfData = quarters,
             AnnualisedTonnes = storedAnnualised,
-            IsAnnualisedEstimate = !string.Equals(storedTonnes, storedAnnualised, StringComparison.Ordinal),
+            // The compliance year is an estimate whenever it has fewer than 4 quarters.
+            // Comparing the stored figures misses a zero return: 0 × 4 ÷ 3 is still 0.
+            IsAnnualisedEstimate = year == complianceYear && quarters != 4,
             SourceSubmissionIds = submissions.ConvertAll(submission => submission.Id)
         }, unroundedAnnualised, true);
     }

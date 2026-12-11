@@ -20,7 +20,7 @@ public sealed record PlacedOnMarketYear
     [BsonSerializer(typeof(StringDecimal128Serializer))]
     public string AnnualisedTonnes { get; init; } = string.Empty;
 
-    // Only stored and returned when the year was scaled up.
+    // Stored when the compliance year has fewer than 4 quarters, including a zero return.
     [BsonIgnoreIfDefault]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsAnnualisedEstimate { get; init; }
