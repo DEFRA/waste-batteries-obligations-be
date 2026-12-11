@@ -1,5 +1,4 @@
 using FluentValidation;
-using MongoDB.Bson;
 using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Validators;
@@ -13,12 +12,6 @@ public sealed class ObligationCalculationFilterRequestValidator : AbstractValida
         ClassLevelCascadeMode = CascadeMode.Continue;
         RuleLevelCascadeMode = CascadeMode.Continue;
 
-        RuleFor(request => request.SchemeOrgId)
-            .Must(BeAnObjectId)
-            .When(request => request.SchemeOrgId is not null)
-            .OverridePropertyName("schemeOrgId")
-            .WithMessage(ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
-
         RuleFor(request => request.CompliancePeriodYear)
             .NotNull()
             .OverridePropertyName("compliancePeriodYear")
@@ -30,6 +23,4 @@ public sealed class ObligationCalculationFilterRequestValidator : AbstractValida
             .OverridePropertyName("compliancePeriodYear")
             .WithMessage(CalculationDataValidationMessages.CompliancePeriodYearRange);
     }
-
-    private static bool BeAnObjectId(string? value) => ObjectId.TryParse(value, out _);
 }

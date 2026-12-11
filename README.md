@@ -164,13 +164,28 @@ Run CDP-Deployments application:
 dotnet run --project src/WasteBatteriesObligationsBe --launch-profile Development
 ```
 
+#### Authorization
+
 The backend requires a bearer token in the `Authorization` header for every endpoint except `/health`, `/openapi/v1.json`, and `/swagger`. The token's issuer selects the validator.
 
 Defra ID uses `Jwt:MetadataAddress` and `Jwt:Audience`. Locally those are the Defra ID stub in `appsettings.Development.json`. Deployed environments set `Jwt__MetadataAddress` and `Jwt__Audience`.
 
 Entra ID is optional. With `Entra:MetadataAddress` and `Entra:Audience` set, a route that calls `RequireAuthorization(AuthPolicies.Entra)` also accepts an Entra access token. That is `GET /obligation-calculations`. An Entra caller must have the `admin` app role (`Entra:RequiredRole`) and `scp` of `Obligations.Read`. An ID token has no `scp` and is refused. Every other route, including one added later and `POST /obligation-calculations`, stays Defra ID. Defra ID callers are not checked for that role or scope. The accepted audience is this app registration: the client id, `api://<client-id>`, or `api://<client-id>/Obligations.Read`. A Microsoft Graph token is a different audience and is rejected. Signing keys are fetched through the CDP proxy when `HTTP_PROXY` is set.
 
-Locally the Entra stub is `http://localhost:3210/entra` with audience `default`. The Development launch profile loads `appsettings.Development.local.json` when that file exists, which is how one machine points at real Entra instead of the stub. That file is gitignored.
+Locally, `appsettings.Development.json` points Entra at the stub `http://localhost:3210/entra` with audience `default`. To check a real defradev access token, add `appsettings.Development.local.json` beside that file. The Development launch profile loads it when the file exists. It is gitignored, and only the `Entra` section is required. Those values replace the stub:
+
+```json
+{
+  "Entra": {
+    "MetadataAddress": "https://login.microsoftonline.com/6f504113-6b64-43f2-ade9-242e05780007/v2.0/.well-known/openid-configuration",
+    "Audience": "4fe546c9-6e83-4503-8c5a-3ac7477afd88",
+    "RequireHttpsMetadata": true,
+    "RequiredRole": "admin"
+  }
+}
+```
+
+`Audience` in that file is the defradev client id. `api://4fe546c9-6e83-4503-8c5a-3ac7477afd88` works as well. Restart the API after adding the file.
 
 Outside Production, Swagger UI is available at `/swagger` and the OpenAPI document is available at `/openapi/v1.json`. Set `Swagger:Enabled` to `true` to turn the explorer on in Production.
 

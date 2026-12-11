@@ -58,7 +58,7 @@ public sealed record PomSubmissionDocument
     public PomSubmissionDocument Trimmed() => this with
     {
         Id = ObjectIds.CanonicalOrOriginal(Id),
-        SchemeOrgId = ObjectIds.CanonicalOrOriginal(SchemeOrgId),
+        SchemeOrgId = StringValues.TrimToEmpty(SchemeOrgId),
         MemberOrgId = StringValues.TrimToEmpty(MemberOrgId),
         CompliancePeriodQuarter = StringValues.TrimToEmpty(CompliancePeriodQuarter),
         TonnageEntries = TonnageEntries?.ConvertAll(entry => entry is null

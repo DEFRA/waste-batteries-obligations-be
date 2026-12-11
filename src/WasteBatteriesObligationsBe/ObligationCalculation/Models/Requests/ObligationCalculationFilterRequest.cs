@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using WasteBatteriesObligationsBe.Utils.Mongo;
+using WasteBatteriesObligationsBe.Utils.Text;
 
 namespace WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
 
@@ -17,6 +17,6 @@ public sealed record ObligationCalculationFilterRequest
 
     public ObligationCalculationFilterRequest Trimmed() => this with
     {
-        SchemeOrgId = ObjectIds.CanonicalOrNull(SchemeOrgId)
+        SchemeOrgId = StringValues.TrimToNull(SchemeOrgId)
     };
 }

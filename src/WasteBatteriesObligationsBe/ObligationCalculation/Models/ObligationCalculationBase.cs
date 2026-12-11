@@ -1,4 +1,3 @@
-using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using WasteBatteriesObligationsBe.Utils.Mongo;
 using WasteBatteriesObligationsBe.Utils.Text;
@@ -9,7 +8,7 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Models;
 // The compiler-generated copy constructor copies these fields onto an ObligationCalculationModel.
 public record ObligationCalculationBase
 {
-    [BsonRepresentation(BsonType.ObjectId)]
+    // The scheme id is not a Mongo ObjectId. The format is not fixed yet, so the text is stored as given.
     public string SchemeOrgId { get; init; } = string.Empty;
 
     // Snapshot of the scheme name at calculation time.
@@ -29,7 +28,7 @@ public record ObligationCalculationBase
 
     public ObligationCalculationBase Trimmed() => this with
     {
-        SchemeOrgId = ObjectIds.CanonicalOrOriginal(SchemeOrgId),
+        SchemeOrgId = StringValues.TrimToEmpty(SchemeOrgId),
         SchemeName = StringValues.TrimToEmpty(SchemeName),
         ObligationTonnes = StringDecimal128Serializer.CanonicalOrOriginal(ObligationTonnes),
         PlacedOnMarketByYear = PlacedOnMarketByYear?.ConvertAll(year => year is null ? null! : year.Trimmed())!,

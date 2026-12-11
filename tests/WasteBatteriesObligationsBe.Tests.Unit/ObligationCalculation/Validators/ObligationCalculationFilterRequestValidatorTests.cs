@@ -90,10 +90,7 @@ public class ObligationCalculationFilterRequestValidatorTests
         var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
-        Assert.Contains(
-            result.Errors,
-            error => error.PropertyName == "schemeOrgId"
-                && error.ErrorMessage == ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
+        Assert.DoesNotContain(result.Errors, error => error.PropertyName == "schemeOrgId");
         Assert.Contains(
             result.Errors,
             error => error.PropertyName == "compliancePeriodYear"
