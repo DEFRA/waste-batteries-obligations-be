@@ -89,6 +89,26 @@ public class PomSubmissionEventHandlerTests
         Snapshot.Match(Json(new { level = entry.Level.ToString(), message = entry.Message }));
     }
 
+    [Fact]
+    public async Task HandleAsync_WhenTheBodyIsNotAPomSubmission_Throws()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var logger = new CapturingLogger<PomSubmissionEventHandler>();
+        var calculations = Substitute.For<IObligationCalculationService>();
+        var (handler, _) = Handler(logger, calculations);
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            handler.HandleAsync(
+                new EventEnvelope { EventId = "event-3", EventType = PomSubmissionEventTypes.Created },
+                "not-json",
+                cancellationToken));
+
+        Assert.Contains("not an envelope", exception.Message, StringComparison.Ordinal);
+        Assert.Empty(logger.Entries);
+        await calculations.DidNotReceive()
+            .CalculateForSchemeAndSubmissionYearAsync(Arg.Any<SchemeSubmissionYear>(), Arg.Any<CancellationToken>());
+    }
+
     private static (PomSubmissionEventHandler Handler, HeaderPropagationValues Headers) Handler(
         CapturingLogger<PomSubmissionEventHandler> logger,
         IObligationCalculationService calculations)
