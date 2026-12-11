@@ -3,6 +3,7 @@ using FluentValidation.Results;
 using Microsoft.AspNetCore.HeaderPropagation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NSubstitute;
 using System.Text.Json;
 using WasteBatteriesObligationsBe.Events;
@@ -85,8 +86,13 @@ public class PomSubmissionEventHandlerTests
                 && request.Trigger.EventId == "event-2"
                 && request.Trigger.CorrelationId == null),
             cancellationToken);
-        var entry = Assert.Single(logger.Entries);
-        Snapshot.Match(Json(new { level = entry.Level.ToString(), message = entry.Message }));
+        var read = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Information);
+        Snapshot.Match(Json(new { level = read.Level.ToString(), message = read.Message }));
+        var failed = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Same(exception, failed.Exception);
+        Assert.Equal(
+            "Failed event event-2 of type PomSubmissionSaved for subject  scheme  compliance year (null) correlation ",
+            failed.Message);
     }
 
     [Fact]
@@ -104,7 +110,12 @@ public class PomSubmissionEventHandlerTests
                 cancellationToken));
 
         Assert.Contains("not an envelope", exception.Message, StringComparison.Ordinal);
-        Assert.Empty(logger.Entries);
+        var failed = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Error, failed.Level);
+        Assert.Same(exception, failed.Exception);
+        Assert.Equal(
+            "Failed event event-3 of type PomSubmissionCreated for subject  scheme  compliance year (null) correlation ",
+            failed.Message);
         await calculations.DidNotReceive()
             .CalculateForSchemeAndSubmissionYearAsync(Arg.Any<SchemeSubmissionYear>(), Arg.Any<CancellationToken>());
     }

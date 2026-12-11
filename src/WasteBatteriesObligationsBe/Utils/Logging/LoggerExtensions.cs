@@ -187,6 +187,20 @@ internal static partial class LoggerExtensions
         string correlationId);
 
     [LoggerMessage(
+        EventId = 1009,
+        Level = LogLevel.Error,
+        Message = "Failed event {EventId} of type {EventType} for subject {SubjectId} scheme {SchemeOrgId} compliance year {CompliancePeriodYear} correlation {CorrelationId}")]
+    public static partial void PomSubmissionEventFailed(
+        this ILogger logger,
+        Exception exception,
+        string eventId,
+        string eventType,
+        string subjectId,
+        string schemeOrgId,
+        int? compliancePeriodYear,
+        string correlationId);
+
+    [LoggerMessage(
         EventId = 2000,
         Level = LogLevel.Information,
         Message = "Searching for {Name}, found {Found}")]

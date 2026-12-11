@@ -14,6 +14,7 @@ namespace WasteBatteriesObligationsBe.ObligationCalculation.Events;
 // Stopping that duplicate version comes later. The handler is a singleton, so each event
 // opens a scope for the scoped calculation service. The submissions client propagates the
 // trace header, which the HTTP middleware normally fills in. There is no request here.
+// A failure is logged with the same event details and rethrown. The consumer leaves the message.
 internal sealed class PomSubmissionEventHandler(
     IServiceScopeFactory scopes,
     IConfiguration configuration,
@@ -23,43 +24,64 @@ internal sealed class PomSubmissionEventHandler(
 
     public async Task HandleAsync(EventEnvelope envelope, string body, CancellationToken cancellationToken)
     {
-        var read = EventEnvelopeReader.Read<PomSubmissionEvent>(body);
-        if (read.Envelope is not PomSubmissionEvent submission)
+        PomSubmissionEvent? submission = null;
+        try
         {
-            throw new InvalidOperationException(read.Error ?? "Event message was rejected.");
-        }
-
-        logger.ReadPomSubmissionEvent(
-            envelope.EventId,
-            envelope.EventType,
-            submission.SubjectId ?? envelope.SubjectId ?? "",
-            submission.SchemeOrgId ?? "",
-            submission.CompliancePeriodYear,
-            submission.CorrelationId ?? envelope.CorrelationId ?? "");
-
-        using var scope = scopes.CreateScope();
-        var headers = new Dictionary<string, StringValues>(StringComparer.OrdinalIgnoreCase);
-        var traceHeader = configuration.GetValue<string>("TraceHeader");
-        var correlationId = submission.CorrelationId ?? envelope.CorrelationId;
-        if (!string.IsNullOrWhiteSpace(traceHeader) && !string.IsNullOrWhiteSpace(correlationId))
-        {
-            headers[traceHeader] = correlationId;
-        }
-
-        scope.ServiceProvider.GetRequiredService<HeaderPropagationValues>().Headers = headers;
-        var calculations = scope.ServiceProvider.GetRequiredService<IObligationCalculationService>();
-        await calculations.CalculateForSchemeAndSubmissionYearAsync(
-            new SchemeSubmissionYear
+            var read = EventEnvelopeReader.Read<PomSubmissionEvent>(body);
+            if (read.Envelope is not PomSubmissionEvent parsed)
             {
-                SchemeOrgId = submission.SchemeOrgId,
-                CompliancePeriodYear = submission.CompliancePeriodYear,
-                Trigger = new ObligationTrigger
+                throw new InvalidOperationException(read.Error ?? "Event message was rejected.");
+            }
+
+            submission = parsed;
+            logger.ReadPomSubmissionEvent(
+                envelope.EventId,
+                envelope.EventType,
+                submission.SubjectId ?? envelope.SubjectId ?? "",
+                submission.SchemeOrgId ?? "",
+                submission.CompliancePeriodYear,
+                submission.CorrelationId ?? envelope.CorrelationId ?? "");
+
+            using var scope = scopes.CreateScope();
+            var headers = new Dictionary<string, StringValues>(StringComparer.OrdinalIgnoreCase);
+            var traceHeader = configuration.GetValue<string>("TraceHeader");
+            var correlationId = submission.CorrelationId ?? envelope.CorrelationId;
+            if (!string.IsNullOrWhiteSpace(traceHeader) && !string.IsNullOrWhiteSpace(correlationId))
+            {
+                headers[traceHeader] = correlationId;
+            }
+
+            scope.ServiceProvider.GetRequiredService<HeaderPropagationValues>().Headers = headers;
+            var calculations = scope.ServiceProvider.GetRequiredService<IObligationCalculationService>();
+            await calculations.CalculateForSchemeAndSubmissionYearAsync(
+                new SchemeSubmissionYear
                 {
-                    Type = ObligationTrigger.Event,
-                    EventId = submission.EventId,
-                    CorrelationId = submission.CorrelationId
-                }
-            },
-            cancellationToken);
+                    SchemeOrgId = submission.SchemeOrgId,
+                    CompliancePeriodYear = submission.CompliancePeriodYear,
+                    Trigger = new ObligationTrigger
+                    {
+                        Type = ObligationTrigger.Event,
+                        EventId = submission.EventId,
+                        CorrelationId = submission.CorrelationId
+                    }
+                },
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.PomSubmissionEventFailed(
+                exception,
+                envelope.EventId,
+                envelope.EventType,
+                submission?.SubjectId ?? envelope.SubjectId ?? "",
+                submission?.SchemeOrgId ?? "",
+                submission?.CompliancePeriodYear,
+                submission?.CorrelationId ?? envelope.CorrelationId ?? "");
+            throw;
+        }
     }
 }
