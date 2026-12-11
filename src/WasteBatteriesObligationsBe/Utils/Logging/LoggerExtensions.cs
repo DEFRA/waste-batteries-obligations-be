@@ -186,19 +186,25 @@ internal static partial class LoggerExtensions
         int? compliancePeriodYear,
         string correlationId);
 
-    [LoggerMessage(
-        EventId = 1009,
-        Level = LogLevel.Error,
-        Message = "Failed event {EventId} of type {EventType} for subject {SubjectId} scheme {SchemeOrgId} compliance year {CompliancePeriodYear} correlation {CorrelationId}")]
-    public static partial void PomSubmissionEventFailed(
+    private static readonly Action<ILogger, string, string, string, string, int?, string, Exception?> s_pomSubmissionEventFailed =
+        LoggerMessage.Define<string, string, string, string, int?, string>(
+            LogLevel.Error,
+            new EventId(1009),
+            "Failed event {EventId} of type {EventType} for subject {SubjectId} scheme {SchemeOrgId} compliance year {CompliancePeriodYear} correlation {CorrelationId}");
+
+    public static void PomSubmissionEventFailed(
         this ILogger logger,
         Exception exception,
-        string eventId,
-        string eventType,
-        string subjectId,
-        string schemeOrgId,
-        int? compliancePeriodYear,
-        string correlationId);
+        PomSubmissionEventDetails details) =>
+        s_pomSubmissionEventFailed(
+            logger,
+            details.EventId,
+            details.EventType,
+            details.SubjectId,
+            details.SchemeOrgId,
+            details.CompliancePeriodYear,
+            details.CorrelationId,
+            exception);
 
     [LoggerMessage(
         EventId = 2000,
@@ -232,3 +238,11 @@ internal static partial class LoggerExtensions
     public static partial void ProxyNotConfigured(
         this ILogger logger);
 }
+
+internal sealed record PomSubmissionEventDetails(
+    string EventId,
+    string EventType,
+    string SubjectId,
+    string SchemeOrgId,
+    int? CompliancePeriodYear,
+    string CorrelationId);

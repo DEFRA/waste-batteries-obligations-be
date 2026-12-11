@@ -75,12 +75,13 @@ internal sealed class PomSubmissionEventHandler(
         {
             logger.PomSubmissionEventFailed(
                 exception,
-                envelope.EventId,
-                envelope.EventType,
-                submission?.SubjectId ?? envelope.SubjectId ?? "",
-                submission?.SchemeOrgId ?? "",
-                submission?.CompliancePeriodYear,
-                submission?.CorrelationId ?? envelope.CorrelationId ?? "");
+                new PomSubmissionEventDetails(
+                    envelope.EventId,
+                    envelope.EventType,
+                    submission?.SubjectId ?? envelope.SubjectId ?? "",
+                    submission?.SchemeOrgId ?? "",
+                    submission?.CompliancePeriodYear,
+                    submission?.CorrelationId ?? envelope.CorrelationId ?? ""));
             throw;
         }
     }
