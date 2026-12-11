@@ -238,6 +238,7 @@ public class EventConsumerServiceCollectionTests
         var services = new ServiceCollection();
         services.AddLogging();
         var configuration = Config(($"{PomSubmissionEventConsumer.SectionName}:Enabled", "false"));
+        services.AddSingleton<IConfiguration>(configuration);
 
         services.AddEventHandler<PomSubmissionEventHandler>();
         services.AddEventConsumer(configuration, PomSubmissionEventConsumer.SectionName, PomSubmissionEventConsumer.QueueName);

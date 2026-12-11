@@ -1,8 +1,14 @@
+using Microsoft.AspNetCore.HeaderPropagation;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 using WasteBatteriesObligationsBe.Events;
 using WasteBatteriesObligationsBe.Events.Consumer;
 using WasteBatteriesObligationsBe.ObligationCalculation.Events;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models;
+using WasteBatteriesObligationsBe.ObligationCalculation.Services;
 using WasteBatteriesObligationsBe.Tests.Common;
 
 namespace WasteBatteriesObligationsBe.Tests.Unit.Events.Consumer;
@@ -16,7 +22,7 @@ public class EventConsumerTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var handlerLog = new CapturingLogger<PomSubmissionEventHandler>();
-        var handler = new PomSubmissionEventHandler(handlerLog);
+        var handler = LoggingHandler(handlerLog);
         var queue = new ScriptedQueue();
         var body = Envelope("event-1", PomSubmissionEventTypes.Created);
         queue.Enqueue(Message("m1", body));
@@ -380,6 +386,23 @@ public class EventConsumerTests
         {
             await Task.Delay(10, timeout.Token);
         }
+    }
+
+    private static PomSubmissionEventHandler LoggingHandler(CapturingLogger<PomSubmissionEventHandler> logger)
+    {
+        var calculations = Substitute.For<IObligationCalculationService>();
+        calculations
+            .CalculateForSchemeAndSubmissionYearAsync(Arg.Any<SchemeSubmissionYear>(), Arg.Any<CancellationToken>())
+            .Returns([]);
+        var services = new ServiceCollection();
+        services.AddSingleton(calculations);
+        services.AddSingleton(new HeaderPropagationValues());
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        var provider = services.BuildServiceProvider();
+        return new PomSubmissionEventHandler(
+            provider.GetRequiredService<IServiceScopeFactory>(),
+            provider.GetRequiredService<IConfiguration>(),
+            logger);
     }
 
     private static string Envelope(string eventId, string eventType, string extra = "")
