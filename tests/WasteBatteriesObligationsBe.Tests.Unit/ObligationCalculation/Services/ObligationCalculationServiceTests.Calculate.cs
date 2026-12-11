@@ -188,6 +188,31 @@ public partial class ObligationCalculationServiceTests
     }
 
     [Fact]
+    public async Task CalculateForSchemeAndSubmissionYearAsync_WhenTheComplianceYearIsAZeroPartialReturn_MarksItAsAnEstimate()
+    {
+        // Arrange
+        // 0 × 4 ÷ 3 is still 0. Three quarters means the year is an estimate.
+        var schemeOrgId = ObjectId.GenerateNewId().ToString();
+        var submissions = ClientReturning(
+        [
+            Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter1, "0.000"),
+            Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter2, "0.000"),
+            Document(schemeOrgId, 2026, PomSubmissionDocument.Quarter3, "0.000")
+        ]);
+        var service = SubmissionYearService(submissions);
+
+        // Act
+        var calculations = await service.CalculateForSchemeAndSubmissionYearAsync(
+            Request(schemeOrgId, 2026, ManualTrigger()),
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        var calculation = Assert.Single(calculations);
+        Assert.Equal("0.000", calculation.ObligationTonnes);
+        Assert.Equal(("0.000", 3, "0.000", true), YearFigures(calculation.PlacedOnMarketByYear[2]));
+    }
+
+    [Fact]
     public async Task CalculateForSchemeAndSubmissionYearAsync_WhenAnEarlierYearIsMissing_DividesByTheYearsWithData()
     {
         // Arrange

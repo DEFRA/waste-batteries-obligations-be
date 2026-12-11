@@ -24,7 +24,7 @@ public static class ObligationCalculationValidationMessages
     public const string QuartersRange = "quartersOfData must be from 0 to 4.";
 
     public const string AnnualisedEstimateMismatch =
-        "isAnnualisedEstimate must be true only when annualisedTonnes differs from tonnes.";
+        "isAnnualisedEstimate must be true when the compliance year has fewer than 4 quarters, and otherwise false.";
 
     public const string MissingYearBlank =
         "A year with no quarters is 0.000 tonnes and has no source submissions.";

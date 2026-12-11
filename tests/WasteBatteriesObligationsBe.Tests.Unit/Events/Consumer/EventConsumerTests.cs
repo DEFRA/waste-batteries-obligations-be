@@ -78,6 +78,7 @@ public class EventConsumerTests
         Assert.Equal([PomSubmissionEventTypes.Created, PomSubmissionEventTypes.Amended], order.Take(2));
         Assert.Equal(3, poison.Handled.Count);
         Assert.Equal(["event-good"], good.Handled);
+        Assert.Equal(["receipt-m-good"], queue.Acknowledged);
         var dead = Assert.Single(queue.DeadLetter);
         Assert.Equal(poisonBody, dead.Body);
         Assert.Contains(
@@ -142,6 +143,28 @@ public class EventConsumerTests
         Assert.Equal(["event-1", "event-1"], handler.Handled);
         Assert.Equal(["receipt-m2"], queue.Acknowledged);
         Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Message.Contains("event-1", StringComparison.Ordinal));
+        Assert.Contains(logger.Entries, entry => entry.Message.Contains("Processed event event-1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ReceiveOnce_WhenAFailedDeliveryComesBack_AcknowledgesItAfterTheHandlerSucceeds()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var handler = new SpyHandler(PomSubmissionEventTypes.Created, failures: 1);
+        var queue = new ScriptedQueue();
+        var body = Envelope("event-1", PomSubmissionEventTypes.Created);
+        queue.Enqueue(Message("m1", body, receiveCount: 2));
+        queue.Enqueue(Message("m2", body, receiveCount: 1));
+        var logger = new CapturingLogger<EventConsumer>();
+        var consumer = Create(queue, logger, [handler]);
+
+        var failed = await consumer.ReceiveOnceAsync(cancellationToken);
+        var processed = await consumer.ReceiveOnceAsync(cancellationToken);
+
+        Assert.Equal(new EventConsumerCounts(0, 0, 1), failed);
+        Assert.Equal(new EventConsumerCounts(1, 0, 0), processed);
+        Assert.Equal(["event-1", "event-1"], handler.Handled);
+        Assert.Equal(["receipt-m2"], queue.Acknowledged);
         Assert.Contains(logger.Entries, entry => entry.Message.Contains("Processed event event-1", StringComparison.Ordinal));
     }
 
@@ -401,8 +424,10 @@ public class EventConsumerTests
         }
     }
 
-    private sealed class SpyHandler(string eventType, List<string>? order = null, bool throws = false) : IEventHandler
+    private sealed class SpyHandler(string eventType, List<string>? order = null, bool throws = false, int failures = 0) : IEventHandler
     {
+        private int _failures = failures;
+
         public List<string> Handled { get; } = [];
 
         public IReadOnlyCollection<string> EventTypes { get; } = [eventType];
@@ -411,8 +436,13 @@ public class EventConsumerTests
         {
             order?.Add(eventType);
             Handled.Add(envelope.EventId);
-            if (throws)
+            if (throws || _failures > 0)
             {
+                if (_failures > 0)
+                {
+                    _failures--;
+                }
+
                 throw new InvalidOperationException("handler failed");
             }
 
@@ -482,11 +512,15 @@ public class EventConsumerTests
         }
     }
 
+    // Stands in for the queue. This service never calls the dead-letter queue.
+    // A message that is not acknowledged comes back, and after MaxReceives it is moved aside.
     private sealed class RedrivingQueue : IEventQueue
     {
         private readonly List<Item> _available = [];
 
         private readonly List<Item> _inflight = [];
+
+        public List<string> Acknowledged { get; } = [];
 
         public List<Item> DeadLetter { get; } = [];
 
@@ -538,6 +572,7 @@ public class EventConsumerTests
         {
             var message = _inflight.Single(item => item.ReceiptHandle == receiptHandle);
             _inflight.Remove(message);
+            Acknowledged.Add(receiptHandle);
             return Task.CompletedTask;
         }
 
