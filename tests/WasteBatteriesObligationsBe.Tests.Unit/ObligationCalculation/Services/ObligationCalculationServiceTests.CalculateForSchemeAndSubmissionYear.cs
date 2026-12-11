@@ -113,7 +113,7 @@ public partial class ObligationCalculationServiceTests
 
         // Act
         var calculations = await service.CalculateForSchemeAndSubmissionYearAsync(
-            Request($"  {schemeOrgId.ToUpperInvariant()}  ", 2024, ManualTrigger(2024)),
+            Request($"  {schemeOrgId}  ", 2024, ManualTrigger(2024)),
             TestContext.Current.CancellationToken);
 
         // Assert
@@ -199,7 +199,7 @@ public partial class ObligationCalculationServiceTests
             new PomSubmissionDocument
             {
                 Id = $"  {submissionId.ToUpperInvariant()}  ",
-                SchemeOrgId = $"  {schemeOrgId.ToUpperInvariant()}  ",
+                SchemeOrgId = $"  {schemeOrgId}  ",
                 CompliancePeriodYear = 2026,
                 CompliancePeriodQuarter = "  Quarter 1  ",
                 TonnageEntries = [new PomSubmissionTonnage { Tonnes = "  01000.000  " }]
@@ -491,23 +491,28 @@ public partial class ObligationCalculationServiceTests
     }
 
     [Fact]
-    public async Task CalculateForSchemeAndSubmissionYearAsync_WhenTheSchemeIsNotAnObjectId_RejectsIt()
+    public async Task CalculateForSchemeAndSubmissionYearAsync_WhenTheSchemeIsNotAnObjectId_LooksItUp()
     {
         // Arrange
+        const string schemeOrgId = "not-a-scheme";
         var submissions = Substitute.For<IPomSubmissionClient>();
+        submissions.ListAsync(Arg.Any<PomSubmissionQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Page([], pageNumber: 1, hasNextPage: false));
         var service = SubmissionYearService(submissions);
 
         // Act
         Task<IReadOnlyList<ObligationCalculationModel>> Act() => service.CalculateForSchemeAndSubmissionYearAsync(
-            Request("not-a-scheme", 2026, ManualTrigger()),
+            Request(schemeOrgId, 2026, ManualTrigger()),
             TestContext.Current.CancellationToken);
 
         // Assert
         var exception = await Assert.ThrowsAsync<ValidationException>(Act);
         Assert.Contains(
             exception.Errors,
-            error => error.ErrorMessage == ObligationCalculationValidationMessages.SchemeOrgIdObjectId);
-        await submissions.DidNotReceive().ListAsync(Arg.Any<PomSubmissionQuery>(), Arg.Any<CancellationToken>());
+            error => error.ErrorMessage == CalculationDataValidationMessages.NoCurrentSubmissions);
+        await submissions.Received(1).ListAsync(
+            Arg.Is<PomSubmissionQuery>(query => query.SchemeOrgId == schemeOrgId),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]

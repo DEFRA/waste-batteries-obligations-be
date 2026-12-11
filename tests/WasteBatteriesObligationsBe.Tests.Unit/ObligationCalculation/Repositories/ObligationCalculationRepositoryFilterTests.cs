@@ -56,7 +56,7 @@ public class ObligationCalculationRepositoryFilterTests
 
         // Assert
         Assert.Equal(
-            "{ \"compliancePeriodYear\" : 2011, \"schemeOrgId\" : { \"$oid\" : \"" + SchemeOrgId + "\" } }",
+            "{ \"compliancePeriodYear\" : 2011, \"schemeOrgId\" : \"" + SchemeOrgId + "\" }",
             Render(filter));
         Assert.DoesNotContain("isCurrent", Render(filter), StringComparison.Ordinal);
     }

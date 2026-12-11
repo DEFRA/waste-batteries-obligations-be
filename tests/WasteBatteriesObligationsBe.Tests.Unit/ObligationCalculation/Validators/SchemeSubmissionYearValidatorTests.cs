@@ -13,6 +13,21 @@ public class SchemeSubmissionYearValidatorTests
 
     private readonly SchemeSubmissionYearValidator _validator = Validator();
 
+    [Theory]
+    [InlineData("not-a-scheme")]
+    [InlineData("SCHEME-123")]
+    public async Task ValidateAsync_WhenTheSchemeIsAnyNonBlankText_ReturnsValid(string schemeOrgId)
+    {
+        // Arrange
+        var request = Request(schemeOrgId, 2026, Manual());
+
+        // Act
+        var result = await _validator.ValidateAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.True(result.IsValid);
+    }
+
     [Fact]
     public async Task ValidateAsync_WhenTheRequestIsComplete_ReturnsValid()
     {

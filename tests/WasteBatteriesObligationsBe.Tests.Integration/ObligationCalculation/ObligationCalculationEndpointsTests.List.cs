@@ -70,9 +70,7 @@ public partial class ObligationCalculationEndpointsTests
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.NotNull(problem);
-        Assert.Contains(
-            ObligationCalculationValidationMessages.SchemeOrgIdObjectId,
-            problem.Errors["schemeOrgId"]);
+        Assert.False(problem.Errors.ContainsKey("schemeOrgId"));
         Assert.Contains(
             CalculationDataValidationMessages.CompliancePeriodYearRange,
             problem.Errors["compliancePeriodYear"]);
@@ -125,7 +123,7 @@ public partial class ObligationCalculationEndpointsTests
         // Act
         var year = await client.GetAsync(CalculationsUrl(ListYear), cancellationToken);
         var scheme = await client.GetAsync(CalculationsUrl(ListYear, ListSchemeOrgId), cancellationToken);
-        var sameScheme = await client.GetAsync(
+        var differentCase = await client.GetAsync(
             CalculationsUrl(ListYear, ListSchemeOrgId.ToUpperInvariant()),
             cancellationToken);
         var blankScheme = await client.GetAsync(
@@ -133,13 +131,14 @@ public partial class ObligationCalculationEndpointsTests
             cancellationToken);
         var yearJson = await year.Content.ReadAsStringAsync(cancellationToken);
         var schemeJson = await scheme.Content.ReadAsStringAsync(cancellationToken);
-        var sameSchemeJson = await sameScheme.Content.ReadAsStringAsync(cancellationToken);
+        var differentCaseJson = await differentCase.Content.ReadAsStringAsync(cancellationToken);
         var blankSchemeJson = await blankScheme.Content.ReadAsStringAsync(cancellationToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, year.StatusCode);
         Assert.Equal(HttpStatusCode.OK, scheme.StatusCode);
-        Assert.Equal(schemeJson, sameSchemeJson);
+        Assert.Equal(HttpStatusCode.OK, differentCase.StatusCode);
+        Assert.Equal("[]", differentCaseJson);
         Assert.Equal(yearJson, blankSchemeJson);
         var yearCalculations = JsonNode.Parse(yearJson)!.AsArray();
         var schemeCalculations = JsonNode.Parse(schemeJson)!.AsArray();
