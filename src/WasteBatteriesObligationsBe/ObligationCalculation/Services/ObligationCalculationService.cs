@@ -13,8 +13,7 @@ public interface IObligationCalculationService
     // Reads the current submissions and stores a calculation for each compliance year the submission
     // year affects, up to the current year. A year with no submissions of its own is left out.
     // On 1 January that current year is in range and has nothing filed yet. Those calculations are
-    // one transaction, so a failure stores none of them. Event processing adds its own writes on that
-    // same transaction.
+    // one transaction, so a failure stores none of them.
     // The first version for a year is 1. A later submission for a year that already has a calculation
     // stores the next version. The trigger is the caller's: manual from the calculate route, event
     // when submission events are processed.

@@ -109,7 +109,6 @@ public partial class ObligationCalculationService
 
         // Ids and timestamps are allocated before the transaction. The callback only writes,
         // and the driver can run it more than once. A failure stores none of the run.
-        // Event processing adds its own writes in this callback, on the same transaction.
         // A year with no submissions of its own contributes nothing, so the run can have no writes.
         var prepared = await PrepareCalculationsAsync(pending, cancellationToken);
         if (prepared.Count == 0)
