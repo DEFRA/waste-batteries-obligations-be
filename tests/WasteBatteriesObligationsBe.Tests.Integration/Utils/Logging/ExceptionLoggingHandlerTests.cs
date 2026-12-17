@@ -8,9 +8,9 @@ using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using System.Net;
-using System.Text;
 using System.Text.Json;
-using WasteBatteriesObligationsBe.Example.Repositories;
+using WasteBatteriesObligationsBe.ObligationCalculation.Models.Requests;
+using WasteBatteriesObligationsBe.ObligationCalculation.Services;
 using WasteBatteriesObligationsBe.Tests.Integration.Utils;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.Utils.Logging;
@@ -20,21 +20,18 @@ public class ExceptionLoggingHandlerTests
     [Fact]
     public async Task Get_WhenEndpointThrows_ReturnsProblemDetailsWithoutExceptionMessage()
     {
-        // Arrange
         const string exceptionMessage = "secret boom";
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory();
         using var client = factory.CreateAuthenticatedClient();
-        factory.MockPersistence
-            .GetAllAsync(Arg.Any<CancellationToken>())
+        factory.Calculations
+            .GetAsync(Arg.Any<ObligationCalculationFilterRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException(exceptionMessage));
 
-        // Act
-        var response = await client.GetAsync("/db-demo", cancellationToken);
+        var response = await client.GetAsync("/obligation-calculations", cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
         var problem = JsonSerializer.Deserialize<ProblemDetails>(body);
 
-        // Assert
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.NotNull(problem);
         Assert.Equal(StatusCodes.Status500InternalServerError, problem.Status);
@@ -43,9 +40,8 @@ public class ExceptionLoggingHandlerTests
     }
 
     [Fact]
-    public async Task Post_WhenBodyDoesNotBindInProduction_ReturnsBadRequestProblemDetails()
+    public async Task Get_WhenQueryDoesNotBindInProduction_ReturnsBadRequestProblemDetails()
     {
-        // Arrange
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory().WithWebHostBuilder(builder =>
         {
@@ -58,25 +54,22 @@ public class ExceptionLoggingHandlerTests
         });
         using var client = factory.CreateAuthenticatedClient();
 
-        // Act
-        var response = await client.PostAsync(
-            "/db-demo",
-            new StringContent("""{"counter":"not-a-number"}""", Encoding.UTF8, "application/json"),
+        var response = await client.GetAsync(
+            "/obligation-calculations?compliancePeriodYear=not-a-number",
             cancellationToken);
         var problem = JsonSerializer.Deserialize<ProblemDetails>(
             await response.Content.ReadAsStringAsync(cancellationToken),
             JsonSerializerOptions.Web);
 
-        // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.NotNull(problem);
         Assert.Equal("Bad request", problem.Title);
-        Assert.Contains("JSON", problem.Detail);
+        Assert.Contains("not-a-number", problem.Detail);
     }
 
     private sealed class TestApplicationFactory : WebApplicationFactory<Program>
     {
-        public readonly IExampleRepository MockPersistence = Substitute.For<IExampleRepository>();
+        public readonly IObligationCalculationService Calculations = Substitute.For<IObligationCalculationService>();
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -84,8 +77,8 @@ public class ExceptionLoggingHandlerTests
 
             builder.ConfigureServices(services =>
             {
-                services.RemoveAll<IExampleRepository>();
-                services.AddSingleton(MockPersistence);
+                services.RemoveAll<IObligationCalculationService>();
+                services.AddSingleton(Calculations);
             });
         }
     }

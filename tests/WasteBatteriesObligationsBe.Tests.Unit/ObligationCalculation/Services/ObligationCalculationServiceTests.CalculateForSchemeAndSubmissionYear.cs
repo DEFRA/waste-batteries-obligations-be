@@ -129,7 +129,7 @@ public partial class ObligationCalculationServiceTests
             Assert.Equal(ManualTrigger(2024).Reason, calculation.Trigger.Reason);
             Assert.Equal(schemeOrgId, calculation.SchemeOrgId);
         });
-        Assert.Equal(3, logger.Entries.Count(entry => entry.EventId.Id == 4));
+        Assert.Equal(3, logger.Entries.Count(entry => entry.EventId.Id == 6));
         await unitOfWork.Received(1).ExecuteAsync(
             Arg.Any<Func<IMongoTransaction, CancellationToken, Task<List<ObligationCalculationModel>>>>(),
             Arg.Any<CancellationToken>());
@@ -330,7 +330,7 @@ public partial class ObligationCalculationServiceTests
         Assert.Equal(0, calculation.PlacedOnMarketByYear[0].QuartersOfData);
         Assert.Equal(0, calculation.PlacedOnMarketByYear[1].QuartersOfData);
         Assert.Equal(4, calculation.PlacedOnMarketByYear[2].QuartersOfData);
-        var skipped = logger.Entries.Where(entry => entry.EventId.Id == 10).ToList();
+        var skipped = logger.Entries.Where(entry => entry.EventId.Id == 12).ToList();
         Assert.All(skipped, entry => Assert.Equal(LogLevel.Error, entry.Level));
         Assert.Equal(
             [
@@ -393,7 +393,7 @@ public partial class ObligationCalculationServiceTests
         await unitOfWork.DidNotReceive().ExecuteAsync(
             Arg.Any<Func<IMongoTransaction, CancellationToken, Task<List<ObligationCalculationModel>>>>(),
             Arg.Any<CancellationToken>());
-        Assert.Contains(logger.Entries, entry => entry.EventId.Id == 8);
+        Assert.Contains(logger.Entries, entry => entry.EventId.Id == 10);
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public partial class ObligationCalculationServiceTests
             exception.Errors,
             error => error.ErrorMessage == CalculationDataValidationMessages.SubmissionYearInTheFuture);
         await repository.DidNotReceive().FindCurrentAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        Assert.Contains(logger.Entries, entry => entry.EventId.Id == 8);
+        Assert.Contains(logger.Entries, entry => entry.EventId.Id == 10);
     }
 
     [Fact]
@@ -562,7 +562,7 @@ public partial class ObligationCalculationServiceTests
         await unitOfWork.Received(1).ExecuteAsync(
             Arg.Any<Func<IMongoTransaction, CancellationToken, Task<List<ObligationCalculationModel>>>>(),
             Arg.Any<CancellationToken>());
-        Assert.DoesNotContain(logger.Entries, entry => entry.EventId.Id == 4);
+        Assert.DoesNotContain(logger.Entries, entry => entry.EventId.Id == 6);
     }
 
     [Fact]

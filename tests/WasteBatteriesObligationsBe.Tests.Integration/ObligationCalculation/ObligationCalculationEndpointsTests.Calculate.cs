@@ -154,7 +154,7 @@ public partial class ObligationCalculationEndpointsTests
         Snapshot.Match(
             StoredJson(stored, PinnedFirstCalculationId, PinnedSecondCalculationId),
             "stored");
-        var entry = Assert.Single(fixture.Logger.Entries, logged => logged.EventId.Id == 11);
+        var entry = Assert.Single(fixture.Logger.Entries, logged => logged.EventId.Id == 13);
         Assert.Equal(LogLevel.Information, entry.Level);
         Assert.Equal(
             $"No submissions for scheme {schemeOrgId} compliance year 2026, so no calculation was stored",

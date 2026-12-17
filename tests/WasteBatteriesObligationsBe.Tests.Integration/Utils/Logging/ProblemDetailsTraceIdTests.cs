@@ -1,14 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
-using NSubstitute;
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using WasteBatteriesObligationsBe.Example.Repositories;
 using WasteBatteriesObligationsBe.Tests.Integration.Utils;
 
 namespace WasteBatteriesObligationsBe.Tests.Integration.Utils.Logging;
@@ -16,48 +11,47 @@ namespace WasteBatteriesObligationsBe.Tests.Integration.Utils.Logging;
 public partial class ProblemDetailsTraceIdTests
 {
     [Fact]
-    public async Task Post_WhenTraceHeaderIsAbsent_ReturnsActivityTraceId()
+    public async Task Get_WhenTraceHeaderIsAbsent_ReturnsActivityTraceId()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory();
         using var client = factory.CreateAuthenticatedClient();
 
-        var traceId = await PostBadRequest(client, cancellationToken);
+        var traceId = await GetBadRequest(client, cancellationToken);
 
         Assert.Matches(ActivityTraceIdPattern(), traceId);
     }
 
     [Fact]
-    public async Task Post_WhenTraceHeaderIsPresent_ReturnsHeader()
+    public async Task Get_WhenTraceHeaderIsPresent_ReturnsHeader()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory();
         using var client = factory.CreateAuthenticatedClient();
         client.DefaultRequestHeaders.TryAddWithoutValidation("x-cdp-request-id", "trace-mismatch-check-001");
 
-        var traceId = await PostBadRequest(client, cancellationToken);
+        var traceId = await GetBadRequest(client, cancellationToken);
 
         Assert.Equal("trace-mismatch-check-001", traceId);
     }
 
     [Fact]
-    public async Task Post_WhenTraceHeaderIsBlank_ReturnsActivityTraceId()
+    public async Task Get_WhenTraceHeaderIsBlank_ReturnsActivityTraceId()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var factory = new TestApplicationFactory();
         using var client = factory.CreateAuthenticatedClient();
         client.DefaultRequestHeaders.TryAddWithoutValidation("x-cdp-request-id", "   ");
 
-        var traceId = await PostBadRequest(client, cancellationToken);
+        var traceId = await GetBadRequest(client, cancellationToken);
 
         Assert.Matches(ActivityTraceIdPattern(), traceId);
     }
 
-    private static async Task<string> PostBadRequest(HttpClient client, CancellationToken cancellationToken)
+    private static async Task<string> GetBadRequest(HttpClient client, CancellationToken cancellationToken)
     {
-        using var response = await client.PostAsync(
-            "/db-demo",
-            new StringContent("""{"counter":"not-a-number"}""", Encoding.UTF8, "application/json"),
+        using var response = await client.GetAsync(
+            "/obligation-calculations?compliancePeriodYear=not-a-number",
             cancellationToken);
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -81,11 +75,6 @@ public partial class ProblemDetailsTraceIdTests
             // Production does not load the local submissions address.
             builder.UseSetting("SubmitApi:BaseUrl", "https://waste-batteries-submit-backend.test");
             builder.ConfigureTestAuthentication();
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IExampleRepository>();
-                services.AddSingleton(Substitute.For<IExampleRepository>());
-            });
         }
     }
 }

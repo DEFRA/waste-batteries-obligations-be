@@ -29,6 +29,20 @@ internal static partial class LoggerExtensions
 
     [LoggerMessage(
         EventId = 4,
+        Level = LogLevel.Debug,
+        Message = "Creating proxy http client")]
+    public static partial void CreatingProxyHttpClient(
+        this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 5,
+        Level = LogLevel.Warning,
+        Message = "HTTP_PROXY is NOT set, proxy client will be disabled")]
+    public static partial void ProxyNotConfigured(
+        this ILogger logger);
+
+    [LoggerMessage(
+        EventId = 6,
         Level = LogLevel.Information,
         Message = "Stored obligation calculation {CalculationId} version {Version} for scheme {SchemeOrgId} compliance year {CompliancePeriodYear}")]
     public static partial void StoredObligationCalculation(
@@ -39,7 +53,7 @@ internal static partial class LoggerExtensions
         int compliancePeriodYear);
 
     [LoggerMessage(
-        EventId = 5,
+        EventId = 7,
         Level = LogLevel.Information,
         Message = "Stored obligation calculation {CalculationId} version {Version} superseding {SupersededCalculationId} for scheme {SchemeOrgId} compliance year {CompliancePeriodYear}")]
     public static partial void StoredObligationCalculationVersion(
@@ -51,7 +65,7 @@ internal static partial class LoggerExtensions
         int compliancePeriodYear);
 
     [LoggerMessage(
-        EventId = 6,
+        EventId = 8,
         Level = LogLevel.Error,
         Message = "Failed to save obligation calculation")]
     public static partial void FailedToSaveObligationCalculation(
@@ -59,7 +73,7 @@ internal static partial class LoggerExtensions
         Exception exception);
 
     [LoggerMessage(
-        EventId = 7,
+        EventId = 9,
         Level = LogLevel.Error,
         Message = "Obligation calculation is invalid: {ValidationErrors}")]
     public static partial void ObligationCalculationInvalid(
@@ -67,7 +81,7 @@ internal static partial class LoggerExtensions
         string validationErrors);
 
     [LoggerMessage(
-        EventId = 8,
+        EventId = 10,
         Level = LogLevel.Error,
         Message = "Obligation calculation input is invalid: {ValidationErrors}")]
     public static partial void ObligationCalculationInputInvalid(
@@ -75,7 +89,7 @@ internal static partial class LoggerExtensions
         string validationErrors);
 
     [LoggerMessage(
-        EventId = 9,
+        EventId = 11,
         Level = LogLevel.Warning,
         Message = "Submissions API returned {StatusCode} for {Path}")]
     public static partial void SubmissionsApiCallFailed(
@@ -84,7 +98,7 @@ internal static partial class LoggerExtensions
         string path);
 
     [LoggerMessage(
-        EventId = 10,
+        EventId = 12,
         Level = LogLevel.Error,
         Message = "No current submissions in the window for scheme {SchemeOrgId} compliance year {CompliancePeriodYear}, so no calculation was stored")]
     public static partial void ObligationCalculationSkipped(
@@ -93,7 +107,7 @@ internal static partial class LoggerExtensions
         int compliancePeriodYear);
 
     [LoggerMessage(
-        EventId = 11,
+        EventId = 13,
         Level = LogLevel.Information,
         Message = "No submissions for scheme {SchemeOrgId} compliance year {CompliancePeriodYear}, so no calculation was stored")]
     public static partial void ObligationCalculationYearWithoutSubmissions(
@@ -205,38 +219,6 @@ internal static partial class LoggerExtensions
             details.CompliancePeriodYear,
             details.CorrelationId,
             exception);
-
-    [LoggerMessage(
-        EventId = 2000,
-        Level = LogLevel.Information,
-        Message = "Searching for {Name}, found {Found}")]
-    public static partial void SearchingForExample(
-        this ILogger logger,
-        string name,
-        bool found);
-
-    [LoggerMessage(
-        EventId = 2001,
-        Level = LogLevel.Information,
-        Message = "Searching for {ExampleId}, found {Found}")]
-    public static partial void SearchingForExampleData(
-        this ILogger logger,
-        string exampleId,
-        bool found);
-
-    [LoggerMessage(
-        EventId = 2002,
-        Level = LogLevel.Debug,
-        Message = "Creating proxy http client")]
-    public static partial void CreatingProxyHttpClient(
-        this ILogger logger);
-
-    [LoggerMessage(
-        EventId = 2003,
-        Level = LogLevel.Warning,
-        Message = "HTTP_PROXY is NOT set, proxy client will be disabled")]
-    public static partial void ProxyNotConfigured(
-        this ILogger logger);
 }
 
 internal sealed record PomSubmissionEventDetails(
