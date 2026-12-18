@@ -57,7 +57,7 @@ public partial class ObligationCalculationServiceTests
         Assert.Equal([2023, 2024, 2025], calculations[0].PlacedOnMarketByYear.Select(year => year.Year).ToArray());
         Assert.Equal([2024, 2025, 2026], calculations[1].PlacedOnMarketByYear.Select(year => year.Year).ToArray());
         await repository.DidNotReceive().FindCurrentAsync(schemeOrgId, 2027, Arg.Any<CancellationToken>());
-        var entry = Assert.Single(logger.Entries, logged => logged.EventId.Id == 11);
+        var entry = Assert.Single(logger.Entries, logged => logged.EventId.Id == 13);
         Assert.Equal(LogLevel.Information, entry.Level);
         Assert.Equal(
             $"No submissions for scheme {schemeOrgId} compliance year 2027, so no calculation was stored",
@@ -94,7 +94,7 @@ public partial class ObligationCalculationServiceTests
         await unitOfWork.DidNotReceive().ExecuteAsync(
             Arg.Any<Func<IMongoTransaction, CancellationToken, Task<List<ObligationCalculationModel>>>>(),
             Arg.Any<CancellationToken>());
-        var entry = Assert.Single(logger.Entries, logged => logged.EventId.Id == 11);
+        var entry = Assert.Single(logger.Entries, logged => logged.EventId.Id == 13);
         Assert.Equal(LogLevel.Information, entry.Level);
     }
 
@@ -124,7 +124,7 @@ public partial class ObligationCalculationServiceTests
         Assert.Equal(3, calculation.Parameters.WindowYearsInConfig);
         Assert.Equal(1, calculation.Parameters.WindowYearsForCalc);
         Assert.Equal(4, calculation.PlacedOnMarketByYear.Single(year => year.Year == 2027).QuartersOfData);
-        Assert.DoesNotContain(logger.Entries, logged => logged.EventId.Id == 11);
+        Assert.DoesNotContain(logger.Entries, logged => logged.EventId.Id == 13);
     }
 
     [Fact]

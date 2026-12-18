@@ -140,7 +140,7 @@ public partial class ObligationCalculationServiceTests
         Assert.Same(failure, exception);
         var entry = Assert.Single(logger.Entries);
         Assert.Equal(LogLevel.Error, entry.Level);
-        Assert.Equal(6, entry.EventId.Id);
+        Assert.Equal(8, entry.EventId.Id);
         Assert.Equal("Failed to save obligation calculation", entry.Message);
     }
 
